@@ -44,11 +44,11 @@
       id: 'boss_raid',
       cls: 'm-boss',
       span: 'span-4',
-      slotLabel: 'CO-OP BOSS • 3 ROTATING TITANS',
+      slotLabel: 'DAILY CO-OP BOSS • 5 ROTATING TITANS',
       icon: '👹',
       name: 'Boss Raid',
-      tag: 'IRONCLAD • LEVIATHAN • SKYREAVER',
-      desc: '5-Mech co-op raid against 3 rotating Raid Bosses (Ironclad MK-IX, Hovering Cryo-Leviathan 07, or Jump-Jet Skyreaver-9)! Strike their glowing yellow rear core for 2× Crit damage!',
+      tag: '5 DAILY ROTATING BOSSES',
+      desc: '5-Mech daily co-op raid against 5 rotating Titans (Ironclad MK-IX, Cryo-Leviathan 07, Skyreaver-9, Burrowing Tremor-X, or Aeon Carrier)! Hit their yellow rear core for 2× Crit!',
       reward: '+190 PC + FREE GOLD CRATE',
       subMeta: '3 UNIQUE BOSSES',
     },
@@ -283,6 +283,52 @@
       this.claimedMissions = [];
       this.claimedRoad = [];
       this.bestSurvivalWave = 0;
+      this.lastBossRaidDate = null;
+      this.favoriteMechs = [];
+      this.favoriteWeapons = [];
+    }
+
+    // ---- Daily Boss Raid Rotation (1 Fight Per Real Calendar Day + Random Non-Repeating Boss!) ----
+    getDailyBossInfo() {
+      const now = new Date();
+      const y = now.getFullYear(), mo = now.getMonth() + 1, d = now.getDate();
+      const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
+      const dateKey = `${y}-${pad2(mo)}-${pad2(d)}`;
+      const epochDay = Math.floor(Date.UTC(2025, 0, 1) / 86400000);
+      const todayDay = Math.max(0, Math.floor(Date.UTC(y, mo - 1, d) / 86400000) - epochDay);
+      const bossTypes = ['colossus', 'hydra', 'valkyrie', 'tremor', 'aeon'];
+      const bossNames = {
+        colossus: 'IRONCLAD MK-IX',
+        hydra: 'CRYO-LEVIATHAN 07',
+        valkyrie: 'SKYREAVER-9',
+        tremor: 'TREMOR-X',
+        aeon: 'AEON CARRIER',
+      };
+      const pickForOffset = (dayOffset) => {
+        let idx = 0;
+        const limit = Math.min(20000, Math.max(0, dayOffset));
+        for (let k = 1; k <= limit; k++) {
+          const h = Math.imul((k + 37) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+          idx = (idx + 1 + ((h >>> 13) % 4)) % 5; // Random step 1..4 mod 5 -> alternates across all 5 bosses, never repeats!
+        }
+        return bossTypes[idx];
+      };
+      const bossType = pickForOffset(todayDay);
+      const tomorrowType = pickForOffset(todayDay + 1);
+      const nextMidnight = new Date(y, mo - 1, d + 1, 0, 0, 0, 0);
+      const msLeft = Math.max(60000, nextMidnight.getTime() - now.getTime());
+      const hrsLeft = Math.floor(msLeft / 3600000);
+      const minsLeft = Math.floor((msLeft % 3600000) / 60000);
+      const resetText = `Resets in ${hrsLeft}h ${minsLeft}m`;
+      return {
+        dateKey,
+        bossType,
+        bossName: bossNames[bossType],
+        tomorrowType,
+        tomorrowName: bossNames[tomorrowType],
+        foughtToday: this.lastBossRaidDate === dateKey,
+        resetText,
+      };
     }
 
     getPilotDisplayName(pid) {
@@ -416,6 +462,9 @@
           claimedMissions: this.claimedMissions,
           claimedRoad: this.claimedRoad,
           bestSurvivalWave: this.bestSurvivalWave,
+          lastBossRaidDate: this.lastBossRaidDate,
+          favoriteMechs: this.favoriteMechs,
+          favoriteWeapons: this.favoriteWeapons,
           mapId: this.mapId,
           mode: this.mode,
         }));
@@ -462,8 +511,12 @@
         if (Array.isArray(d.claimedMissions)) this.claimedMissions = d.claimedMissions;
         if (Array.isArray(d.claimedRoad)) this.claimedRoad = d.claimedRoad;
         if (typeof d.bestSurvivalWave === 'number') this.bestSurvivalWave = Math.max(0, Math.floor(d.bestSurvivalWave));
+        if (typeof d.lastBossRaidDate === 'string') this.lastBossRaidDate = d.lastBossRaidDate;
+        if (Array.isArray(d.favoriteMechs)) this.favoriteMechs = d.favoriteMechs.filter((id) => !!MECH_DEFS[id]);
+        if (Array.isArray(d.favoriteWeapons)) this.favoriteWeapons = d.favoriteWeapons.filter((id) => !!WEAPON_DEFS[id]);
         this.syncRankUnlocks();
         if (VALID_MODES.includes(d.mode)) this.mode = d.mode;
+        if (this.mode === 'boss_raid' && this.getDailyBossInfo().foughtToday) this.mode = 'control';
       } catch (_) {}
     }
 
@@ -554,28 +607,42 @@
 
       const grid = document.getElementById('modeCardsGrid');
       if (grid) {
+        const dailyBoss = this.getDailyBossInfo();
         grid.innerHTML = GAME_MODES.map((gm) => {
           const isSel = this.mode === gm.id;
+          const isBossCard = gm.id === 'boss_raid';
+          const bossLocked = isBossCard && dailyBoss.foughtToday;
           const embSz = gm.span === 'span-6' ? 48 : 40;
+          const slotLbl = isBossCard
+            ? (bossLocked ? `✓ DAILY BOSS FOUGHT • ${dailyBoss.resetText.toUpperCase()}` : `DAILY CO-OP BOSS • 1 FIGHT PER DAY`)
+            : gm.slotLabel;
+          const tagTxt = isBossCard ? `TODAY'S BOSS: ${dailyBoss.bossName}` : gm.tag;
+          const subTxt = isBossCard
+            ? (bossLocked ? `TOMORROW: ${dailyBoss.tomorrowName}` : `1/1 READY TODAY • NEXT: ${dailyBoss.tomorrowName}`)
+            : (gm.id === 'survival' && this.bestSurvivalWave > 0 ? `YOUR BEST: WAVE ${this.bestSurvivalWave}` : gm.subMeta);
+          const pillTxt = bossLocked ? '🔒 DONE TODAY' : isBossCard ? 'FIGHT BOSS ▸' : 'PLAY ▸';
+          const descTxt = bossLocked
+            ? `You already fought today's Boss (${dailyBoss.bossName})! Come back tomorrow (${dailyBoss.resetText}) to battle ${dailyBoss.tomorrowName}!`
+            : gm.desc;
           return `
-            <button type="button" class="mode-card ${gm.cls} ${gm.span} ${isSel ? 'active-mode' : ''}" data-pick-mode="${gm.id}">
-              ${isSel ? '<span class="mode-selected-ribbon">★ SELECTED</span>' : ''}
+            <button type="button" class="mode-card ${gm.cls} ${gm.span} ${isSel ? 'active-mode' : ''}" data-pick-mode="${gm.id}" ${bossLocked ? 'style="opacity:0.62;filter:grayscale(0.32);"' : ''}>
+              ${isSel && !bossLocked ? '<span class="mode-selected-ribbon">★ SELECTED</span>' : bossLocked ? '<span class="mode-selected-ribbon" style="background:#334155;color:#cbd5e1;">✓ FOUGHT TODAY</span>' : ''}
               <div class="mode-banner">
                 <div class="mode-icon">${renderModeEmblemSVG(gm.id, embSz)}</div>
                 <div class="mode-head-txt">
-                  <div class="mode-slot-lbl">${gm.slotLabel}</div>
+                  <div class="mode-slot-lbl">${slotLbl}</div>
                   <div class="mode-name">${gm.name}</div>
-                  <span class="mode-tag">${gm.tag}</span>
+                  <span class="mode-tag">${tagTxt}</span>
                 </div>
               </div>
               <div class="mode-body">
-                <div class="mode-desc">${gm.desc}</div>
+                <div class="mode-desc">${descTxt}</div>
                 <div class="mode-meta-row">
                   <div class="mode-reward">
                     <span>🏆 ${gm.reward}</span>
-                    <small>🗺 ${gm.id === 'survival' && this.bestSurvivalWave > 0 ? `YOUR BEST: WAVE ${this.bestSurvivalWave}` : gm.subMeta}</small>
+                    <small>🗺 ${subTxt}</small>
                   </div>
-                  <span class="mode-play-pill">PLAY ▸</span>
+                  <span class="mode-play-pill">${pillTxt}</span>
                 </div>
               </div>
             </button>
@@ -584,6 +651,15 @@
         grid.querySelectorAll('[data-pick-mode]').forEach((btn) => {
           btn.onclick = () => {
             const chosen = btn.getAttribute('data-pick-mode');
+            if (chosen === 'boss_raid' && this.getDailyBossInfo().foughtToday) {
+              const db = this.getDailyBossInfo();
+              this.audio.hit(false);
+              btn.style.transform = 'scale(0.98)';
+              setTimeout(() => { btn.style.transform = ''; }, 140);
+              const sub = btn.querySelector('.mode-desc');
+              if (sub) sub.textContent = `🔒 Daily limit reached (1 Boss Raid/day)! ${db.resetText} — Tomorrow's Boss: ${db.tomorrowName}!`;
+              return;
+            }
             this.mode = VALID_MODES.includes(chosen) ? chosen : 'control';
             this.saveProfile();
             this.audio.capture();
@@ -600,10 +676,40 @@
 
     // ---- Start / Restart Arena Match (All 8 Game Modes including Boss Raid & Test Range!) ----
     startMatch(mapId, mode, silent = false) {
-      this.mode = VALID_MODES.includes(mode) ? mode : 'control';
+      let reqMode = VALID_MODES.includes(mode) ? mode : 'control';
+      if (reqMode === 'boss_raid' && !silent && this.getDailyBossInfo().foughtToday) {
+        const db = this.getDailyBossInfo();
+        reqMode = 'control';
+        this.showBanner(`🔒 DAILY BOSS ALREADY FOUGHT! ${db.resetText} (NEXT: ${db.tomorrowName})`, '#fbbf24', 2.8);
+      }
+      this.mode = reqMode;
       this.mapId = this.mode === 'testrange' ? 'testrange' : (ARENA_MAPS[mapId] && mapId !== 'testrange' ? mapId : this.pickRandomMap(true));
       this.map = createLiveMap(this.mapId);
       this.floorCanvas = R.bakeArenaFloor(this.map);
+      // Pre-bake a tiny 256x162 minimap terrain snapshot ONCE per match (instead of downscaling 3000x1900 every frame!)
+      this.miniFloorCanvas = document.createElement('canvas');
+      this.miniFloorCanvas.width = this.miniCanvas ? this.miniCanvas.width : 256;
+      this.miniFloorCanvas.height = this.miniCanvas ? this.miniCanvas.height : 162;
+      const mfc = this.miniFloorCanvas.getContext('2d');
+      if (mfc) {
+        const mw = this.miniFloorCanvas.width, mh = this.miniFloorCanvas.height;
+        mfc.fillStyle = '#08101a';
+        mfc.fillRect(0, 0, mw, mh);
+        mfc.globalAlpha = 0.72;
+        mfc.drawImage(this.floorCanvas, 0, 0, mw, mh);
+        mfc.globalAlpha = 1;
+        mfc.fillStyle = 'rgba(6, 14, 24, 0.36)';
+        mfc.fillRect(0, 0, mw, mh);
+        mfc.strokeStyle = 'rgba(56, 242, 255, 0.12)';
+        mfc.lineWidth = 1;
+        for (let gx = mw * 0.25; gx < mw; gx += mw * 0.25) {
+          mfc.beginPath(); mfc.moveTo(gx, 0); mfc.lineTo(gx, mh); mfc.stroke();
+        }
+        for (let gy = mh * 0.33; gy < mh; gy += mh * 0.33) {
+          mfc.beginPath(); mfc.moveTo(0, gy); mfc.lineTo(mw, gy); mfc.stroke();
+        }
+      }
+      this.miniFrameTick = 0;
       this.matchStarted = !silent;
       this.boss = null;
       this.payload = null;
@@ -646,6 +752,10 @@
       this.beacons = this.map.beacons.map((b) => ({ ...b, owner: 'neutral', progress: 0, playerHelpedTime: -99 }));
       this.repairPads = this.map.repairPads.map((p) => ({ ...p, cooldown: 0 }));
       this.terminals = (this.map.terminals || []).map((t) => ({ ...t, cooldown: 0 }));
+      this.barrels = (this.map.barrels || []).map((b) => ({ ...b }));
+      this.hitMarker = { timer: 0, maxTimer: 0.22, kind: 'hit' };
+      this.damageArcs = [];
+      this.hoverAudioCd = 0;
       this.drones = [];
       this.orbitalStrikes = [];
       this.barriers = [];
@@ -826,11 +936,15 @@
             mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: Math.max(1, botLv - 1), botWeapLv: Math.max(1, botLv - 1), spawnIdx: i,
           }));
         }
-        const bossTypes = ['colossus', 'hydra', 'valkyrie'];
-        const chosenBoss = bossTypes[Math.floor(Math.random() * bossTypes.length)];
+        const dailyBoss = this.getDailyBossInfo();
+        const chosenBoss = dailyBoss.bossType;
+        if (!silent) {
+          this.lastBossRaidDate = dailyBoss.dateKey;
+          this.saveProfile();
+        }
         const bossHp = Math.round(12500 * this.aiProfile.bossHpMul);
         this.boss = this.createRaidBoss(chosenBoss, bossHp, 68);
-        if (!silent) this.showBanner(`☠ RAID BOSS: ${this.boss.callsign} (${this.aiProfile.tierLabel} TIER)!`, '#f43f5e', 2.4);
+        if (!silent) this.showBanner(`☠ DAILY BOSS RAID: ${this.boss.callsign} (${this.aiProfile.tierLabel} TIER)!`, '#f43f5e', 2.6);
       } else if (this.mode === 'survival') {
         // ENDLESS SURVIVAL WAVES: You + 2 Blue Squadmates & 3 Lives vs Endless Escalating Waves (+ Mini-Boss every 5 Waves!)
         for (let i = 0; i < 2; i++) {
@@ -1034,7 +1148,17 @@
       const modeSel = document.getElementById('modeSelect');
       if (modeSel) {
         modeSel.value = this.mode;
-        modeSel.addEventListener('change', () => { this.saveProfile(); this.startMatch(this.pickRandomMap(true), modeSel.value, false); });
+        modeSel.addEventListener('change', () => {
+          if (modeSel.value === 'boss_raid' && this.getDailyBossInfo().foughtToday) {
+            const db = this.getDailyBossInfo();
+            modeSel.value = this.mode;
+            this.audio.hit(false);
+            this.showBanner(`🔒 DAILY BOSS ALREADY FOUGHT! ${db.resetText} (NEXT: ${db.tomorrowName})`, '#fbbf24', 2.8);
+            return;
+          }
+          this.saveProfile();
+          this.startMatch(this.pickRandomMap(true), modeSel.value, false);
+        });
       }
 
       bind('hangarBtn', () => this.showHangarScreen(true));
@@ -1114,8 +1238,16 @@
       });
       bind('linkBtn', () => this.toggleLinkedFire());
       bind('helpBtn', () => this.toggleModal('helpModal'));
+      bind('hangarHelpBtn', () => this.toggleModal('helpModal'));
       bind('closeHelpBtn', () => this.hideModal('helpModal'));
-      bind('rematchBtn', () => this.startMatch(this.pickRandomMap(true), this.mode, false));
+      bind('rematchBtn', () => {
+        if (this.mode === 'boss_raid' && this.getDailyBossInfo().foughtToday) {
+          this.hideModal('matchOverModal');
+          this.openModeSelector();
+          return;
+        }
+        this.startMatch(this.pickRandomMap(true), this.mode, false);
+      });
       bind('postHangarBtn', () => this.showHangarScreen(true));
 
       window.addEventListener('resize', () => {
@@ -1155,6 +1287,10 @@
           if (this.screen === 'hangar' && this.matchStarted && !this.matchOver) {
             this.showHangarScreen(false);
           }
+          return;
+        }
+        if (k === 'i') {
+          if (!e.repeat) this.toggleModal('helpModal');
           return;
         }
         if (k === 'f') {
@@ -1426,10 +1562,13 @@
       if (!content) return;
 
       if (this.hangarTab === 'mechs') {
-        const cats = MECH_CATEGORIES || ['All', 'Scout', 'Attacker', 'Tank', 'Support'];
+        const baseCats = MECH_CATEGORIES || ['All', 'Scout', 'Attacker', 'Tank', 'Support'];
+        const cats = ['All', 'Favorites', ...baseCats.slice(1)];
         const filterHtml = `<div class="cat-bar">${cats.map((c) => {
-          const cnt = c === 'All' ? MECH_ORDER.length : MECH_ORDER.filter((id) => MECH_DEFS[id].category === c).length;
-          return `<button class="cat-btn ${this.mechCat === c ? 'active' : ''}" data-mcat="${c}">${c} (${cnt})</button>`;
+          const cnt = c === 'All' ? MECH_ORDER.length
+            : c === 'Favorites' ? this.favoriteMechs.length
+            : MECH_ORDER.filter((id) => MECH_DEFS[id].category === c).length;
+          return `<button class="cat-btn ${this.mechCat === c ? 'active' : ''}" data-mcat="${c}">${c === 'Favorites' ? '★ Favorites' : c} (${cnt})</button>`;
         }).join('')}</div>`;
 
         const capLv = getRankMaxLevel(this.rankPoints);
@@ -1439,15 +1578,26 @@
           ${capLv < MAX_UPGRADE_LEVEL ? ` — Rank up to <strong style="color:#38f2ff;">${curRank.nextName}</strong> to unlock <strong>Lv ${capLv + 1}</strong>! Reach <strong style="color:#c084fc;">Sovereign</strong> for Max Lv ${MAX_UPGRADE_LEVEL}!` : ' — <strong style="color:#c084fc;">SOVEREIGN MAX LEVEL UNLOCKED!</strong>'}
         </div>`;
 
+        const eqMechDef = MECH_DEFS[curSlot.mechId] || MECH_DEFS.lancer;
+        const eqMechHp = Math.round(eqMechDef.hp * (1 + ((this.mechRanks[curSlot.mechId] || 1) - 1) * 0.065));
+        const fmtDiff = (val, label) => {
+          if (val === 0) return `<span class="stat-diff">=${label}</span>`;
+          return `<span class="stat-diff ${val > 0 ? 'up' : 'down'}">${val > 0 ? '+' : ''}${val} ${label}</span>`;
+        };
+
         const renderMechCard = (mid) => {
           const m = MECH_DEFS[mid];
           const owned = this.unlockedMechs.includes(mid);
           const equipped = curSlot.mechId === mid;
+          const isFav = this.favoriteMechs.includes(mid);
           const rank = this.mechRanks[mid] || 1;
           const maxHp = Math.round(m.hp * (1 + (rank - 1) * 0.065));
           const upCost = 100 + rank * 45;
           const reqRank = getRequiredRankForLevel(rank + 1);
           const thumbUrl = R.getMechThumbDataURL(mid);
+          const cmpHtml = equipped
+            ? `<div class="stat-cmp"><span class="stat-diff eq">✓ Active in Bay 0${this.activeDeckSlot + 1}</span></div>`
+            : `<div class="stat-cmp">${fmtDiff(maxHp - eqMechHp, 'HP')}${fmtDiff(m.speed - eqMechDef.speed, 'SPD')}<span class="stat-diff">vs ${eqMechDef.name}</span></div>`;
           let upHtml = '';
           if (rank >= MAX_UPGRADE_LEVEL) {
             upHtml = '<span class="max-pill">MAX LV 20</span>';
@@ -1459,13 +1609,17 @@
           return `
             <div class="s-card ${equipped ? 'equipped' : ''} tier-${m.tier.toLowerCase()}">
               <div class="s-head">
-                <strong>${m.name}</strong>
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <button type="button" class="fav-star ${isFav ? 'on' : ''}" data-fav-mech="${mid}" title="${isFav ? 'Remove Favorite' : 'Pin Favorite Mech'}">${isFav ? '★' : '☆'}</button>
+                  <strong>${m.name}</strong>
+                </div>
                 <span class="tier-pill tier-${m.tier.toLowerCase()}">${m.tier} • ${m.role}</span>
               </div>
               <div class="s-body">
                 <img class="s-thumb" src="${thumbUrl}" alt="${m.name}" />
                 <div class="s-info">
                   <div class="s-stats">HP <b>${maxHp}</b> • SPD <b>${m.speed}</b> • <b>${m.hover ? 'Hover' : (m.legs || 2) + '-Leg'}</b> • Lv <b>${rank}/${MAX_UPGRADE_LEVEL}</b></div>
+                  ${cmpHtml}
                   <div class="s-desc"><b>${m.abilityName}:</b> ${m.abilityDesc}</div>
                   ${m.traitText ? `<div style="font-size:10.5px;color:#7dd3fc;font-weight:700;margin-top:3px;">✦ ${m.traitText}</div>` : ''}
                 </div>
@@ -1482,14 +1636,35 @@
           `;
         };
 
-        const groups = this.mechCat === 'All' ? cats.slice(1) : [this.mechCat];
-        const sectionsHtml = groups.map((cat) => {
-          const list = MECH_ORDER.filter((id) => MECH_DEFS[id].category === cat);
-          if (!list.length) return '';
-          return `<h3 class="cat-heading">${cat} Mechs <span>(${list.length})</span></h3><div class="shop-grid">${list.map(renderMechCard).join('')}</div>`;
-        }).join('');
+        const sortFavFirst = (arr) => arr.slice().sort((a, b) => (this.favoriteMechs.includes(b) ? 1 : 0) - (this.favoriteMechs.includes(a) ? 1 : 0));
+        let sectionsHtml = '';
+        if (this.mechCat === 'Favorites') {
+          const favList = MECH_ORDER.filter((id) => this.favoriteMechs.includes(id));
+          sectionsHtml = favList.length
+            ? `<h3 class="cat-heading">★ Favorite Mechs <span>(${favList.length})</span></h3><div class="shop-grid">${favList.map(renderMechCard).join('')}</div>`
+            : `<div style="padding:24px;text-align:center;color:#94a3b8;font-size:13px;">No favorite Mechs pinned yet — click the <b>☆</b> star on any Mech card to pin it here!</div>`;
+        } else {
+          const groups = this.mechCat === 'All' ? baseCats.slice(1) : [this.mechCat];
+          sectionsHtml = groups.map((cat) => {
+            const list = sortFavFirst(MECH_ORDER.filter((id) => MECH_DEFS[id].category === cat));
+            if (!list.length) return '';
+            return `<h3 class="cat-heading">${cat} Mechs <span>(${list.length})</span></h3><div class="shop-grid">${list.map(renderMechCard).join('')}</div>`;
+          }).join('');
+        }
 
         content.innerHTML = capBanner + filterHtml + sectionsHtml;
+
+        content.querySelectorAll('[data-fav-mech]').forEach((b) => {
+          b.onclick = () => {
+            const mid = b.getAttribute('data-fav-mech');
+            const idx = this.favoriteMechs.indexOf(mid);
+            if (idx >= 0) this.favoriteMechs.splice(idx, 1);
+            else this.favoriteMechs.push(mid);
+            this.saveProfile();
+            this.audio.uiClick();
+            this.renderHangarUI();
+          };
+        });
 
         content.querySelectorAll('[data-go-rank]').forEach((b) => {
           b.onclick = () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); };
@@ -1528,10 +1703,13 @@
           };
         });
       } else if (this.hangarTab === 'weapons') {
-        const cats = WEAPON_CATEGORIES || ['All', 'Assault', 'Close Quarters', 'Guided', 'Missile', 'Beam & Energy', 'Sniper'];
+        const baseCats = WEAPON_CATEGORIES || ['All', 'Assault', 'Close Quarters', 'Guided', 'Missile', 'Beam & Energy', 'Sniper'];
+        const cats = ['All', 'Favorites', ...baseCats.slice(1)];
         const filterHtml = `<div class="cat-bar">${cats.map((c) => {
-          const cnt = c === 'All' ? WEAPON_ORDER.length : WEAPON_ORDER.filter((id) => WEAPON_DEFS[id].category === c).length;
-          return `<button class="cat-btn ${this.weaponCat === c ? 'active' : ''}" data-wcat="${c}">${c} (${cnt})</button>`;
+          const cnt = c === 'All' ? WEAPON_ORDER.length
+            : c === 'Favorites' ? this.favoriteWeapons.length
+            : WEAPON_ORDER.filter((id) => WEAPON_DEFS[id].category === c).length;
+          return `<button class="cat-btn ${this.weaponCat === c ? 'active' : ''}" data-wcat="${c}">${c === 'Favorites' ? '★ Favorites' : c} (${cnt})</button>`;
         }).join('')}</div>`;
 
         const capLv = getRankMaxLevel(this.rankPoints);
@@ -1541,16 +1719,33 @@
           ${capLv < MAX_UPGRADE_LEVEL ? ` — Rank up to <strong style="color:#38f2ff;">${curRank.nextName}</strong> to unlock <strong>Lv ${capLv + 1}</strong>! Reach <strong style="color:#c084fc;">Sovereign</strong> for Max Lv ${MAX_UPGRADE_LEVEL}!` : ' — <strong style="color:#c084fc;">SOVEREIGN MAX LEVEL UNLOCKED!</strong>'}
         </div>`;
 
+        const eqWDef = WEAPON_DEFS[curSlot.leftWeapon] || WEAPON_DEFS.autocannon;
+        const eqWLv = this.weaponLevels[curSlot.leftWeapon] || 1;
+        const calcDps = (wd, lvNum) => {
+          const dShot = wd.damage * (1 + (lvNum - 1) * 0.06) * (wd.pellets || wd.burst || 1);
+          return Math.round(dShot / Math.max(0.06, wd.fireInterval));
+        };
+        const eqDps = calcDps(eqWDef, eqWLv);
+        const fmtWDiff = (val, label) => {
+          if (val === 0) return `<span class="stat-diff">=${label}</span>`;
+          return `<span class="stat-diff ${val > 0 ? 'up' : 'down'}">${val > 0 ? '+' : ''}${val} ${label}</span>`;
+        };
+
         const renderWeapCard = (wid) => {
           const w = WEAPON_DEFS[wid];
           const owned = this.unlockedWeapons.includes(wid);
+          const isFav = this.favoriteWeapons.includes(wid);
           const lv = this.weaponLevels[wid] || 1;
           const dmg = Math.round(w.damage * (1 + (lv - 1) * 0.06));
+          const dps = calcDps(w, lv);
           const upCost = 85 + lv * 35;
           const reqRank = getRequiredRankForLevel(lv + 1);
           const isL = curSlot.leftWeapon === wid;
           const isR = curSlot.rightWeapon === wid;
           const thumbUrl = R.getWeaponThumbDataURL(wid, lv);
+          const cmpHtml = isL
+            ? `<div class="stat-cmp"><span class="stat-diff eq">✓ Left Arm (${dps} DPS)</span></div>`
+            : `<div class="stat-cmp">${fmtWDiff(dps - eqDps, 'DPS')}${fmtWDiff(w.range - eqWDef.range, 'RNG')}<span class="stat-diff">vs ${eqWDef.short}</span></div>`;
           let upHtml = '';
           if (lv >= MAX_UPGRADE_LEVEL) {
             upHtml = '<span class="max-pill">MAX LV 20</span>';
@@ -1562,13 +1757,17 @@
           return `
             <div class="s-card ${(isL || isR) ? 'equipped' : ''} tier-${w.tier.toLowerCase()}">
               <div class="s-head">
-                <strong>${w.name}</strong>
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <button type="button" class="fav-star ${isFav ? 'on' : ''}" data-fav-w="${wid}" title="${isFav ? 'Remove Favorite' : 'Pin Favorite Weapon'}">${isFav ? '★' : '☆'}</button>
+                  <strong>${w.name}</strong>
+                </div>
                 <span class="tier-pill tier-${w.tier.toLowerCase()}">${w.tier} • Lv ${lv}/${MAX_UPGRADE_LEVEL}</span>
               </div>
               <div class="s-body">
                 <img class="s-thumb" src="${thumbUrl}" alt="${w.name}" />
                 <div class="s-info">
                   <div class="s-stats">DMG <b>${dmg}${w.pellets ? '×' + w.pellets : w.burst ? '×' + w.burst : ''}</b> • MAG <b>${w.magSize}</b> • RNG <b>${w.range}</b></div>
+                  ${cmpHtml}
                   <div class="s-desc">${w.desc}</div>
                 </div>
               </div>
@@ -1585,14 +1784,35 @@
           `;
         };
 
-        const groups = this.weaponCat === 'All' ? cats.slice(1) : [this.weaponCat];
-        const sectionsHtml = groups.map((cat) => {
-          const list = WEAPON_ORDER.filter((id) => WEAPON_DEFS[id].category === cat);
-          if (!list.length) return '';
-          return `<h3 class="cat-heading">${cat} Weapons <span>(${list.length})</span></h3><div class="shop-grid">${list.map(renderWeapCard).join('')}</div>`;
-        }).join('');
+        const sortWFav = (arr) => arr.slice().sort((a, b) => (this.favoriteWeapons.includes(b) ? 1 : 0) - (this.favoriteWeapons.includes(a) ? 1 : 0));
+        let sectionsHtml = '';
+        if (this.weaponCat === 'Favorites') {
+          const favList = WEAPON_ORDER.filter((id) => this.favoriteWeapons.includes(id));
+          sectionsHtml = favList.length
+            ? `<h3 class="cat-heading">★ Favorite Weapons <span>(${favList.length})</span></h3><div class="shop-grid">${favList.map(renderWeapCard).join('')}</div>`
+            : `<div style="padding:24px;text-align:center;color:#94a3b8;font-size:13px;">No favorite Weapons pinned yet — click the <b>☆</b> star on any Weapon card to pin it here!</div>`;
+        } else {
+          const groups = this.weaponCat === 'All' ? baseCats.slice(1) : [this.weaponCat];
+          sectionsHtml = groups.map((cat) => {
+            const list = sortWFav(WEAPON_ORDER.filter((id) => WEAPON_DEFS[id].category === cat));
+            if (!list.length) return '';
+            return `<h3 class="cat-heading">${cat} Weapons <span>(${list.length})</span></h3><div class="shop-grid">${list.map(renderWeapCard).join('')}</div>`;
+          }).join('');
+        }
 
         content.innerHTML = capBanner + filterHtml + sectionsHtml;
+
+        content.querySelectorAll('[data-fav-w]').forEach((b) => {
+          b.onclick = () => {
+            const wid = b.getAttribute('data-fav-w');
+            const idx = this.favoriteWeapons.indexOf(wid);
+            if (idx >= 0) this.favoriteWeapons.splice(idx, 1);
+            else this.favoriteWeapons.push(wid);
+            this.saveProfile();
+            this.audio.uiClick();
+            this.renderHangarUI();
+          };
+        });
 
         content.querySelectorAll('[data-go-rank]').forEach((b) => {
           b.onclick = () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); };
@@ -2015,6 +2235,7 @@
 
     spawnSmoke(x, y, count = 4, baseSize = 10, spread = 45) {
       if (this.gfxMode === 'eco') return;
+      if (this.cam && Math.hypot(x - this.cam.x, y - this.cam.y) > 980) return;
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 12 + Math.random() * spread;
@@ -2029,11 +2250,12 @@
           dark: 18 + Math.floor(Math.random() * 24),
         });
       }
-      if (this.smoke.length > 130) this.smoke.splice(0, this.smoke.length - 130);
+      if (this.smoke.length > 65) this.smoke.splice(0, this.smoke.length - 65);
     }
 
     spawnBurst(x, y, color, count = 10) {
-      const lim = this.gfxMode === 'eco' ? Math.ceil(count * 0.5) : count;
+      if (this.cam && Math.hypot(x - this.cam.x, y - this.cam.y) > 980) return;
+      const lim = this.gfxMode === 'eco' ? Math.ceil(count * 0.45) : Math.min(count, 24);
       for (let i = 0; i < lim; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 55 + Math.random() * 200;
@@ -2042,7 +2264,7 @@
           life: 0.28 + Math.random() * 0.34, maxLife: 0.62, color, size: 2.5 + Math.random() * 4.0,
         });
       }
-      if (this.particles.length > 280) this.particles.splice(0, this.particles.length - 280);
+      if (this.particles.length > 140) this.particles.splice(0, this.particles.length - 140);
     }
 
     openPilotCustomModal(pid) {
@@ -2624,7 +2846,7 @@
         this.abilityFx.push({ type: 'portal', x: m.x, y: m.y, maxR: 58, color: '#e879f9', life: 0.45, maxLife: 0.45 });
         this.beamTrails.push({ x1: sx, y1: sy, x2: m.x, y2: m.y, color: '#a855f7', style: 'daze', life: 0.32, maxLife: 0.32 });
         this.spawnBurst(m.x, m.y, '#c084fc', 18);
-        if (m.isPlayer) { this.audio.dash(); this.showBanner('BLINK STRIKE + SHADOW STEALTH!', '#c084fc', 1.4); }
+        if (m.isPlayer) { this.audio.teleport(); this.showBanner('BLINK STRIKE + SHADOW STEALTH!', '#c084fc', 1.4); }
       } else if (key === 'shock') {
         this.triggerRadialEMP(m, 270, 55, 3.0);
       } else if (key === 'mines') {
@@ -2710,7 +2932,7 @@
           this.abilityFx.push({ type: 'portal', x: m.x, y: m.y, maxR: 62, color: '#c084fc', life: 0.52, maxLife: 0.52 });
           this.beamTrails.push({ x1: sx, y1: sy, x2: m.x, y2: m.y, color: '#38f2ff', style: 'daze', life: 0.34, maxLife: 0.34 });
           this.spawnBurst(m.x, m.y, '#38f2ff', 22);
-          if (m.isPlayer) { this.audio.dash(); this.showBanner(`WARP AMBUSH ON ${tgt.callsign}!`, '#38f2ff', 1.5); }
+          if (m.isPlayer) { this.audio.teleport(); this.showBanner(`WARP AMBUSH ON ${tgt.callsign}!`, '#38f2ff', 1.5); }
         } else {
           m.abilityCd = 0.6;
           if (m.isPlayer) this.showBanner('NO ENEMY IN WARP RANGE!', '#fbbf24', 1.1);
@@ -3146,7 +3368,7 @@
 
       if (attacker && attacker.isPlayer) {
         victim.playerHitTime = this.elapsed;
-        this.audio.hit(isCrit);
+        this.triggerHitMarker(victim.hp <= 0 ? 'kill' : isCrit ? 'crit' : 'hit');
         this.addFloatText(
           victim.x + (Math.random() - 0.5) * 16, victim.y - 24,
           isCrit ? `CRIT -${rawDmg}!` : `-${rawDmg}`,
@@ -3154,6 +3376,11 @@
         );
       } else if (victim.isPlayer) {
         this.camShake = Math.min(10, this.camShake + 3.0);
+        if (attacker && typeof attacker.x === 'number') {
+          this.addDamageArc(attacker.x, attacker.y, isCrit);
+        } else if (hitFromAngle !== null) {
+          this.addDamageArc(victim.x - Math.cos(hitFromAngle) * 100, victim.y - Math.sin(hitFromAngle) * 100, isCrit);
+        }
       }
 
       // Mech Eliminated!
@@ -3431,10 +3658,19 @@
 
         const scoreLabel = this.mode === 'control' ? `${Math.round(this.blueScore)}% vs ${Math.round(this.redScore)}%`
           : this.mode === 'tdm' ? `${this.blueKills} vs ${this.redKills}`
-          : this.mode === 'gemgrab' ? `${this.getTeamGems('blue')} vs ${this.getTeamGems('red')} Gems`
-          : isSolo ? `#${place} of 10 (${this.player.powerCubes || 0} Cubes)`
-          : isDuo ? `#${place} of 5 Teams (${this.player.powerCubes || 0} Cubes)`
+          : this.mode === 'gemgrab' ? `${this.getTeamGems('blue')} vs ${this.getTeamGems('red')} Shards`
+          : isSolo ? `#${place} of 10 (${this.player.powerCubes || 0} Cells)`
+          : isDuo ? `#${place} of 5 Teams (${this.player.powerCubes || 0} Cells)`
+          : isBoss ? (win ? `${this.boss ? this.boss.callsign : 'BOSS'} DEFEATED!` : `${this.boss ? Math.ceil((this.boss.hp / this.boss.maxHp) * 100) : 0}% BOSS HP LEFT`)
+          : isSurv ? `Wave ${this.survivalWave} (Best: W${this.bestSurvivalWave})`
+          : this.mode === 'payload' ? `${Math.round(((this.payload && this.payload.progress) || 0) * 100)}% Escorted`
           : `${Math.ceil(((this.safes[0]?.hp || 0) / 4500) * 100)}% vs ${Math.ceil(((this.safes[1]?.hp || 0) / 4500) * 100)}%`;
+
+        const rematchEl = document.getElementById('rematchBtn');
+        if (rematchEl) rematchEl.style.display = isBoss ? 'none' : '';
+        const dailyBossNote = isBoss
+          ? `<br/><span style="color:#cbd5e1;font-size:11.5px;">Daily Boss Fight Used (1/Day) • ${this.getDailyBossInfo().resetText} • Tomorrow: <strong style="color:#fde047;">${this.getDailyBossInfo().tomorrowName}</strong></span>`
+          : '';
 
         stats.innerHTML = `
           <div class="mo-rank-card" style="border-color:${newRank.col};">
@@ -3464,7 +3700,7 @@
           </div>
           <div class="mo-reward">
             Round Bonus: <strong style="color:#38f2ff;">+${roundBonus} Platinum Coins</strong><br/>
-            Total Earned This Round: <strong style="color:#fde047;">+${this.roundPtEarned} PC</strong> • Bank: <strong>${this.platinum} PC</strong>
+            Total Earned This Round: <strong style="color:#fde047;">+${this.roundPtEarned} PC</strong> • Bank: <strong>${this.platinum} PC</strong>${dailyBossNote}
           </div>
         `;
         setTimeout(() => {
@@ -3503,18 +3739,31 @@
       const def = MECH_DEFS[m.mechId];
       const ai = this.aiProfile || this.getRankAiProfile();
       m.aiThinkCd -= dt;
+      m.aiScanCd = (m.aiScanCd || 0) - dt;
 
-      let nearestEnemy = null, nearestDist = Infinity, visibleEnemy = null, visDist = Infinity;
-      for (const other of this.mechs) {
-        if (!other.alive || other.team === m.team) continue;
-        const d = Math.hypot(other.x - m.x, other.y - m.y);
-        // Stealth hides from distant bots!
-        if (other.stealthTimer > 0 && d > 210) continue;
-        if (d < nearestDist) { nearestDist = d; nearestEnemy = other; }
-        if (d < 920 && hasLineOfSight(m.x, m.y, other.x, other.y, this.map) && d < visDist) {
-          visDist = d; visibleEnemy = other;
+      // Stagger expensive LOS raycasts (~6 Hz per bot) so 10-Mech Solo FFA runs buttery smooth!
+      if (m.aiScanCd <= 0 || (m.aiVisEnemy && !m.aiVisEnemy.alive)) {
+        m.aiScanCd = 0.14 + Math.random() * 0.08;
+        let nEn = null, nDist = Infinity, vEn = null, vDist = Infinity;
+        for (const other of this.mechs) {
+          if (!other.alive || other.team === m.team) continue;
+          const d = Math.hypot(other.x - m.x, other.y - m.y);
+          if (other.stealthTimer > 0 && d > 210) continue;
+          if (d < nDist) { nDist = d; nEn = other; }
+          if (d < 920 && d < vDist && hasLineOfSight(m.x, m.y, other.x, other.y, this.map)) {
+            vDist = d; vEn = other;
+          }
         }
+        m.aiNearEnemy = nEn;
+        m.aiVisEnemy = vEn;
+        m.aiNearCrate = (this.mode === 'showdown' || this.mode === 'duo_showdown') && !vEn
+          ? this.powerCrates.find((cr) => Math.hypot(cr.x - m.x, cr.y - m.y) < 420 && hasLineOfSight(m.x, m.y, cr.x, cr.y, this.map))
+          : null;
       }
+      const nearestEnemy = (m.aiNearEnemy && m.aiNearEnemy.alive) ? m.aiNearEnemy : null;
+      const nearestDist = nearestEnemy ? Math.hypot(nearestEnemy.x - m.x, nearestEnemy.y - m.y) : Infinity;
+      const visibleEnemy = (m.aiVisEnemy && m.aiVisEnemy.alive) ? m.aiVisEnemy : null;
+      const visDist = visibleEnemy ? Math.hypot(visibleEnemy.x - m.x, visibleEnemy.y - m.y) : Infinity;
 
       if (m.aiThinkCd <= 0) {
         m.aiThinkCd = ai.thinkMin + Math.random() * ai.thinkSpan;
@@ -3636,7 +3885,7 @@
 
       const bossTarget = ((this.mode === 'boss_raid' || this.mode === 'survival') && m.team === 'blue' && this.boss && this.boss.alive && Math.hypot(this.boss.x - m.x, this.boss.y - m.y) < 920) ? this.boss : null;
       const enemySafe = this.mode === 'heist' ? this.safes.find((sf) => sf.team !== m.team && sf.hp > 0 && Math.hypot(sf.x - m.x, sf.y - m.y) < 720 && hasLineOfSight(m.x, m.y, sf.x, sf.y, this.map)) : null;
-      const nearCrate = (this.mode === 'showdown' || this.mode === 'duo_showdown') && !visibleEnemy ? this.powerCrates.find((cr) => Math.hypot(cr.x - m.x, cr.y - m.y) < 420 && hasLineOfSight(m.x, m.y, cr.x, cr.y, this.map)) : null;
+      const nearCrate = (m.aiNearCrate && this.powerCrates.includes(m.aiNearCrate)) ? m.aiNearCrate : null;
       const target = bossTarget || visibleEnemy || enemySafe || nearCrate || ((WEAPON_DEFS[m.leftWeapon].overWalls || WEAPON_DEFS[m.rightWeapon].overWalls) && nearestDist < 880 ? nearestEnemy : null);
       if (target) {
         // Predictive target leading scales with Rank (Bronze aims straight with jitter; Diamond/Unreal leads moving Mechs!)
@@ -3712,6 +3961,7 @@
       this.mouse.wy = this.cam.y + (this.mouse.y - this.viewH * 0.5) / this.cam.zoom;
 
       for (const m of this.mechs) {
+        const def = MECH_DEFS[m.mechId];
         m.hitFlash = Math.max(0, m.hitFlash - dt);
         m.leftCd = Math.max(0, m.leftCd - dt);
         m.rightCd = Math.max(0, m.rightCd - dt);
@@ -3777,8 +4027,6 @@
           if (m.respawnTimer <= 0) this.respawnMech(m, m.isPlayer ? this.activeDeckSlot : null);
           continue;
         }
-
-        const def = MECH_DEFS[m.mechId];
 
         if (m.stunTimer > 0) {
           m.vx *= Math.exp(-10 * dt); m.vy *= Math.exp(-10 * dt);
@@ -3881,6 +4129,18 @@
           const prevStepIdx = Math.floor(((m.walkPhase || 0) + 0.16 * Math.PI) / Math.PI);
           m.walkPhase += dt * moveSpd * (def.legs === 2 ? 0.036 : 0.030);
           const curStepIdx = Math.floor((m.walkPhase + 0.16 * Math.PI) / Math.PI);
+          if (m.isPlayer) {
+            if (def.hover) {
+              this.hoverAudioCd = Math.max(0, (this.hoverAudioCd || 0) - dt);
+              if (this.hoverAudioCd <= 0) {
+                this.hoverAudioCd = 0.46;
+                this.audio.footstep('hover');
+              }
+            } else if (curStepIdx !== prevStepIdx) {
+              const wt = (def.legs || 2) >= 6 ? 'heavy' : (def.legs || 2) >= 4 ? 'medium' : 'light';
+              this.audio.footstep(wt);
+            }
+          }
           if (this.gfxMode !== 'eco') {
             if (def.hover) {
               if (Math.random() < 0.22) {
@@ -3906,6 +4166,34 @@
         // Damaged Mechs (< 38% HP) trail dark battlefield smoke!
         if (m.hp < m.maxHp * 0.38 && Math.random() < 0.14) {
           this.spawnSmoke(m.x, m.y, 1, 8, 22);
+        }
+      }
+
+      // Tick Hit-Marker, Off-Screen Damage Arcs & Explosive Barrels (Chain Fuse + Respawns!)
+      if (this.hitMarker && this.hitMarker.timer > 0) {
+        this.hitMarker.timer = Math.max(0, this.hitMarker.timer - dt);
+      }
+      if (this.damageArcs && this.damageArcs.length) {
+        for (let i = this.damageArcs.length - 1; i >= 0; i--) {
+          this.damageArcs[i].life -= dt;
+          if (this.damageArcs[i].life <= 0) this.damageArcs.splice(i, 1);
+        }
+      }
+      for (const brl of (this.barrels || [])) {
+        if (brl.alive) {
+          if (brl.fuseTimer > 0) {
+            brl.fuseTimer -= dt;
+            if (brl.fuseTimer <= 0) this.detonateBarrel(brl, brl.lastAttacker);
+          }
+        } else {
+          brl.respawnTimer -= dt;
+          if (brl.respawnTimer <= 0) {
+            brl.alive = true;
+            brl.hp = brl.maxHp;
+            brl.fuseTimer = 0;
+            brl.lastAttacker = null;
+            this.spawnBurst(brl.x, brl.y, '#fbbf24', 8);
+          }
         }
       }
 
@@ -4504,6 +4792,7 @@
                 pr.color = '#2dd4bf';
                 pr.life = Math.max(pr.life, 0.7);
                 if (pr.hitIds) pr.hitIds.clear();
+                this.audio.reflect();
                 this.spawnBurst(pr.x, pr.y, '#2dd4bf', 8);
               } else {
                 blocked = true; this.spawnBurst(pr.x, pr.y, '#38f2ff', 5);
@@ -4623,8 +4912,8 @@
             if (!pr.pierce) { hitConsumed = true; break; }
           }
         }
-        // Projectiles can hit the Raid Boss / Survival Mini-Boss (With 2.0× Rear Weak Spot Crits!)
-        if (!hitConsumed && (this.mode === 'boss_raid' || this.mode === 'survival') && this.boss && this.boss.alive && pr.team !== 'red' && !pr.hitIds.has(this.boss.id)) {
+        // Projectiles can hit the Raid Boss / Survival Mini-Boss (With 2.0× Rear Weak Spot Crits! Untargetable while Tremor-X is burrowed!)
+        if (!hitConsumed && (this.mode === 'boss_raid' || this.mode === 'survival') && this.boss && this.boss.alive && !(this.boss.burrowTimer > 0) && pr.team !== 'red' && !pr.hitIds.has(this.boss.id)) {
           const bs = this.boss;
           if (Math.hypot(pr.x - bs.x, pr.y - bs.y) < bs.radius + pr.radius + 6) {
             pr.hitIds.add(bs.id);
@@ -4641,7 +4930,7 @@
             bs.hitFlash = 0.10;
             this.spawnBurst(pr.x, pr.y, weakSpot ? '#fde047' : '#fb923c', weakSpot ? 12 : 6);
             if (pr.owner && pr.owner.isPlayer) {
-              this.audio.hit(weakSpot);
+              this.triggerHitMarker(bs.hp <= 0 ? 'kill' : weakSpot ? 'crit' : 'hit');
               this.addFloatText(pr.x, pr.y - 24, bDmg <= 0 ? 'SHIELD' : weakSpot ? `WEAK SPOT -${bDmg}!` : `-${bDmg}`, weakSpot ? '#fde047' : '#ffffff', weakSpot ? 17 : 13);
             }
             if (pr.splash > 0) this.explodeSplash(pr);
@@ -4661,6 +4950,18 @@
               }
             }
             if (!pr.pierce) hitConsumed = true;
+          }
+        }
+        // Projectiles can detonate Volatile Explosive Chokepoint Barrels!
+        if (!hitConsumed && this.barrels && this.barrels.length) {
+          for (const brl of this.barrels) {
+            if (!brl.alive || pr.hitIds.has(brl.id)) continue;
+            if (Math.hypot(pr.x - brl.x, pr.y - brl.y) < brl.r + pr.radius + 4) {
+              pr.hitIds.add(brl.id);
+              this.damageBarrel(brl, pr.damage, pr.owner);
+              if (pr.splash > 0) this.explodeSplash(pr);
+              if (!pr.pierce) { hitConsumed = true; break; }
+            }
           }
         }
         // Projectiles can also hit Heist Safes & Showdown Power Crates!
@@ -4833,7 +5134,13 @@
     }
 
     createRaidBoss(bossType, hp, radius = 68) {
-      const names = { colossus: 'IRONCLAD MK-IX', hydra: 'CRYO-LEVIATHAN 07', valkyrie: 'SKYREAVER-9' };
+      const names = {
+        colossus: 'IRONCLAD MK-IX',
+        hydra: 'CRYO-LEVIATHAN 07',
+        valkyrie: 'SKYREAVER-9',
+        tremor: 'TREMOR-X',
+        aeon: 'AEON CARRIER',
+      };
       const b = {
         id: 'boss_' + bossType,
         bossType,
@@ -4841,11 +5148,12 @@
         team: 'red',
         x: this.map.width - 540, y: this.map.height * 0.5,
         vx: 0, vy: 0, radius,
-        hp, maxHp: hp, shieldHp: bossType === 'hydra' ? 750 : 0, phase: 1, alive: true,
+        hp, maxHp: hp, shieldHp: (bossType === 'hydra' || bossType === 'aeon') ? 800 : 0, phase: 1, alive: true,
         aimAngle: Math.PI, legAngle: Math.PI, walkPhase: 0,
         cannonCd: 1.4, specialCd: 4.2, attackIdx: 0,
         laserState: 'idle', laserTimer: 0, laserAngle: Math.PI, laserSweepDir: 1,
         jumpTimer: 0, jumpVx: 0, jumpVy: 0,
+        burrowTimer: 0, burrowVx: 0, burrowVy: 0,
         hitFlash: 0,
       };
       resolveCircleWalls(b, b.radius + 10, this.map);
@@ -4870,7 +5178,7 @@
         this.mechs.push(en);
       }
       if (waveNum % 5 === 0) {
-        const bossTypes = ['colossus', 'hydra', 'valkyrie'];
+        const bossTypes = ['colossus', 'hydra', 'valkyrie', 'tremor', 'aeon'];
         const bt = bossTypes[(Math.floor(waveNum / 5) - 1) % bossTypes.length];
         this.boss = this.createRaidBoss(bt, 3200 + waveNum * 420, 56);
         if (!silent) this.showBanner(`⚠ WAVE ${waveNum} MINI-BOSS: ${this.boss.callsign}!`, '#f43f5e', 2.5);
@@ -4905,6 +5213,35 @@
             vx: 0, vy: 0, hp: 110, maxHp: 110, radius: 14, life: 32, fireCd: 0.5, aimAngle: b.aimAngle, phase: k * 3.1,
           });
         }
+      }
+
+      // TREMOR-X Subterranean Burrow & Explosive Eruption!
+      if (b.burrowTimer > 0) {
+        b.burrowTimer -= dt;
+        b.x = clamp(b.x + b.burrowVx * dt, 150, this.map.width - 150);
+        b.y = clamp(b.y + b.burrowVy * dt, 150, this.map.height - 150);
+        if (Math.random() < 0.45) this.spawnSmoke(b.x, b.y, 1, 16, 40);
+        if (b.burrowTimer <= 0) {
+          resolveCircleWalls(b, b.radius, this.map);
+          this.audio.barrelBoom();
+          this.camShake = 14;
+          const eRad = 240;
+          this.shockwaves.push({ x: b.x, y: b.y, r: 22, maxR: eRad, color: '#f97316', life: 0.52, maxLife: 0.52 });
+          this.abilityFx.push({ type: 'launchring', x: b.x, y: b.y, maxR: eRad * 0.85, color: '#fde047', life: 0.45, maxLife: 0.45 });
+          this.spawnBurst(b.x, b.y, '#f59e0b', 30);
+          this.spawnSmoke(b.x, b.y, 8, 22, 80);
+          for (const m of this.mechs) {
+            if (!m.alive || m.team !== 'blue' || m.jumpTimer > 0) continue;
+            const md = Math.hypot(m.x - b.x, m.y - b.y);
+            if (md < eRad) {
+              const ka = Math.atan2(m.y - b.y, m.x - b.x);
+              m.vx += Math.cos(ka) * 680; m.vy += Math.sin(ka) * 680;
+              this.applyDamage(m, 185, b, 'TREMOR ERUPT', ka);
+            }
+          }
+          this.showBanner('💥 TREMOR-X ERUPTED FROM UNDERGROUND!', '#fb923c', 1.6);
+        }
+        return;
       }
 
       // Valkyrie Prime Airborne Jump-Leap Motion!
@@ -4957,25 +5294,25 @@
         // Boss Primary Fire (Customized per Boss Type & Rank-Scaled!)
         const bCdMul = this.aiProfile ? this.aiProfile.bossCdMul : 1.0;
         if (b.cannonCd <= 0 && b.laserState === 'idle') {
-          b.cannonCd = (b.phase === 3 ? 0.72 : b.phase === 2 ? 0.92 : 1.15) * bCdMul;
+          b.cannonCd = (bType === 'aeon' ? 0.82 : b.phase === 3 ? 0.72 : b.phase === 2 ? 0.92 : 1.15) * bCdMul;
           for (const side of [-1, 1]) {
             const sx = b.x + Math.cos(b.aimAngle) * 58 - Math.sin(b.aimAngle) * 44 * side;
             const sy = b.y + Math.sin(b.aimAngle) * 58 + Math.cos(b.aimAngle) * 44 * side;
-            const isH = bType === 'hydra', isV = bType === 'valkyrie';
-            const spd = isV ? 1280 : isH ? 760 : 820;
+            const isH = bType === 'hydra', isV = bType === 'valkyrie', isT = bType === 'tremor', isA = bType === 'aeon';
+            const spd = isV ? 1280 : isA ? 940 : isT ? 660 : isH ? 760 : 820;
             this.projectiles.push({
               x: sx, y: sy, prevX: sx, prevY: sy,
               vx: Math.cos(b.aimAngle) * spd, vy: Math.sin(b.aimAngle) * spd, speed: spd,
-              damage: (isV ? 58 : 48) + b.phase * 10, owner: b, team: 'red', weaponShort: b.callsign.split(' ')[0],
-              kind: isV ? 'rail' : isH ? 'cryo' : 'plasma',
-              color: isH ? '#38bdf8' : isV ? '#fde047' : (b.phase === 3 ? '#f43f5e' : '#f97316'),
-              radius: isV ? 6.5 : 7.5, life: 1.5,
-              splash: isV ? 0 : 55, pierce: isV, wallPierce: 0, overWalls: false,
-              freeze: isH, overheat: false, implosion: false, chain: 0, bouncesLeft: 0,
+              damage: (isT ? 62 : isV ? 58 : 48) + b.phase * 10, owner: b, team: 'red', weaponShort: b.callsign.split(' ')[0],
+              kind: isV ? 'rail' : isH ? 'cryo' : isT ? 'rpg' : 'plasma',
+              color: isA ? '#c084fc' : isT ? '#f59e0b' : isH ? '#38bdf8' : isV ? '#fde047' : (b.phase === 3 ? '#f43f5e' : '#f97316'),
+              radius: isT ? 8.2 : isV ? 6.5 : 7.5, life: 1.5,
+              splash: isT ? 92 : isV ? 0 : 55, pierce: isV, wallPierce: 0, overWalls: isT,
+              freeze: isH, overheat: isT, implosion: false, chain: 0, bouncesLeft: 0,
               homingTarget: null, hitIds: new Set(), hitWalls: new Set(),
             });
           }
-          if (bType === 'valkyrie') this.audio.railgun(); else this.audio.rpg();
+          if (bType === 'valkyrie') this.audio.railgun(); else if (bType === 'aeon') this.audio.plasma(); else this.audio.rpg();
         }
 
         // Boss Unique Special Attacks!
@@ -4997,7 +5334,10 @@
             const rx = m.x - b.x, ry = m.y - b.y;
             const proj = rx * lx + ry * ly;
             if (proj > 40 && proj < 1350) {
-              const perp = Math.abs(rx * (-ly) + ry * lx);
+              const signedPerp = rx * (-ly) + ry * lx;
+              const perp = bType === 'aeon'
+                ? Math.min(Math.abs(signedPerp - 34), Math.abs(signedPerp + 34))
+                : Math.abs(signedPerp);
               if (perp < MECH_DEFS[m.mechId].radius + 14 && hasLineOfSight(b.x, b.y, m.x, m.y, this.map)) {
                 this.applyDamage(m, (135 + b.phase * 25) * dt, b, 'TITAN LASER');
               }
@@ -5084,6 +5424,74 @@
               }
               this.audio.missile();
             }
+          } else if (bType === 'tremor') {
+            // TREMOR-X Subterranean Drill-Worm Signature Attacks!
+            if (atk === 0 || atk === 2) {
+              // Dive underground and race straight beneath the target Mech before erupting!
+              b.burrowTimer = 1.65;
+              const bDist = Math.min(720, bestD);
+              b.burrowVx = Math.cos(wantA) * (bDist / 1.65);
+              b.burrowVy = Math.sin(wantA) * (bDist / 1.65);
+              this.audio.explosion();
+              this.spawnSmoke(b.x, b.y, 7, 20, 75);
+              this.showBanner('⚠ TREMOR-X BURROWED UNDERGROUND — WATCH FOR ERUPTION!', '#f59e0b', 1.8);
+            } else {
+              // 10-Way Radial Seismic Magma Shard Ring!
+              for (let k = 0; k < 10; k++) {
+                const fa = b.aimAngle + (k / 10) * Math.PI * 2;
+                this.projectiles.push({
+                  x: b.x, y: b.y, prevX: b.x, prevY: b.y,
+                  vx: Math.cos(fa) * 610, vy: Math.sin(fa) * 610, speed: 610,
+                  damage: 58, owner: b, team: 'red', weaponShort: 'TREMOR', kind: 'rpg',
+                  color: '#fb923c', radius: 6.8, life: 1.6, splash: 78,
+                  pierce: false, wallPierce: 0, overWalls: false, freeze: false, overheat: true,
+                  implosion: false, chain: 0, bouncesLeft: 0, homingTarget: null, hitIds: new Set(), hitWalls: new Set(),
+                });
+              }
+              this.audio.barrelBoom();
+              this.showBanner('⚠ TREMOR-X SEISMIC FISSURE RING!', '#fb923c', 1.5);
+            }
+          } else if (bType === 'aeon') {
+            // AEON CARRIER Twin-Core Mothership Signature Attacks!
+            if (atk === 0) {
+              // Launch 3-4 Assault Drones + Reinforce Carrier Shield!
+              b.shieldHp = Math.min(950, (b.shieldHp || 0) + 550);
+              const dCnt = b.phase >= 2 ? 4 : 3;
+              for (let k = 0; k < dCnt; k++) {
+                const da = (k / dCnt) * Math.PI * 2;
+                this.drones.push({
+                  id: 'aeon_dr_' + Math.random().toString(36).slice(2, 7), team: 'red', owner: b,
+                  x: b.x + Math.cos(da) * 84, y: b.y + Math.sin(da) * 84,
+                  vx: 0, vy: 0, hp: 100, maxHp: 100, radius: 14, life: 30, fireCd: 0.42, aimAngle: b.aimAngle, phase: k * 1.9,
+                });
+              }
+              this.shockwaves.push({ x: b.x, y: b.y, r: 24, maxR: 250, color: '#c084fc', life: 0.44, maxLife: 0.44 });
+              this.audio.ability();
+              this.showBanner(`⚠ AEON CARRIER LAUNCHED ${dCnt} DRONE SWARM!`, '#c084fc', 1.7);
+            } else if (atk === 1) {
+              // Sweeping Twin Parallel Carrier Plasma Beams!
+              b.laserState = 'charge';
+              b.laserTimer = 1.25;
+              b.laserSweepDir = Math.random() < 0.5 ? 1 : -1;
+              b.laserAngle = wantA - b.laserSweepDir * 0.46;
+              this.audio.emp();
+              this.showBanner('⚠ AEON CARRIER CHARGING TWIN PLASMA BEAMS!', '#38f2ff', 1.4);
+            } else {
+              // Twin-Core Homing Plasma Orb Barrage!
+              for (let k = -3; k <= 3; k++) {
+                const fa = b.aimAngle + k * 0.20;
+                this.projectiles.push({
+                  x: b.x, y: b.y, prevX: b.x, prevY: b.y,
+                  vx: Math.cos(fa) * 700, vy: Math.sin(fa) * 700, speed: 700,
+                  damage: 54, owner: b, team: 'red', weaponShort: 'AEON', kind: 'plasma',
+                  color: '#c084fc', radius: 6.4, life: 1.65, splash: 62,
+                  pierce: false, wallPierce: 0, overWalls: true, freeze: false, overheat: false,
+                  implosion: false, chain: 0, bouncesLeft: 0, guided: true, homingTarget: tgt, hitIds: new Set(), hitWalls: new Set(),
+                });
+              }
+              this.audio.missile();
+              this.showBanner('⚠ AEON CARRIER PLASMA BARRAGE!', '#e879f9', 1.5);
+            }
           } else {
             // Colossus MK-IX Signature Attacks
             if (atk === 0) {
@@ -5130,11 +5538,122 @@
       }
     }
 
+    triggerHitMarker(kind = 'hit') {
+      if (!this.hitMarker) this.hitMarker = { timer: 0, maxTimer: 0.22, kind: 'hit' };
+      const prio = { hit: 1, crit: 2, kill: 3 };
+      const curActive = this.hitMarker.timer > 0 ? (prio[this.hitMarker.kind] || 1) : 0;
+      if ((prio[kind] || 1) >= curActive) {
+        const dur = kind === 'kill' ? 0.34 : kind === 'crit' ? 0.26 : 0.18;
+        this.hitMarker.kind = kind;
+        this.hitMarker.timer = dur;
+        this.hitMarker.maxTimer = dur;
+      }
+      this.audio.hitMarker(kind);
+    }
+
+    addDamageArc(fromX, fromY, crit = false) {
+      if (!this.player) return;
+      const angle = Math.atan2(fromY - this.player.y, fromX - this.player.x);
+      if (!this.damageArcs) this.damageArcs = [];
+      this.damageArcs.push({ angle, life: 0.72, maxLife: 0.72, crit: !!crit });
+      if (this.damageArcs.length > 8) this.damageArcs.shift();
+    }
+
+    damageBarrel(brl, dmg, attacker) {
+      if (!brl || !brl.alive) return;
+      brl.hp -= dmg;
+      brl.lastAttacker = attacker || brl.lastAttacker;
+      this.spawnBurst(brl.x, brl.y, '#fb923c', 6);
+      if (attacker && attacker.isPlayer) {
+        this.triggerHitMarker(brl.hp <= 0 ? 'crit' : 'hit');
+      }
+      if (brl.hp <= 0) {
+        this.detonateBarrel(brl, brl.lastAttacker || attacker);
+      }
+    }
+
+    detonateBarrel(brl, attacker) {
+      if (!brl || !brl.alive) return;
+      brl.alive = false;
+      brl.hp = 0;
+      brl.fuseTimer = 0;
+      brl.respawnTimer = this.mode === 'testrange' ? 8.0 : 28.0;
+      const blastR = 220;
+      this.audio.barrelBoom();
+      this.camShake = Math.min(14, this.camShake + 7.5);
+      this.spawnBurst(brl.x, brl.y, '#fde047', 34);
+      this.spawnBurst(brl.x, brl.y, '#f97316', 26);
+      this.spawnSmoke(brl.x, brl.y, 9, 18, 72);
+      this.shockwaves.push({ x: brl.x, y: brl.y, r: 16, maxR: blastR, color: '#f97316', life: 0.46, maxLife: 0.46 });
+      this.abilityFx.push({ type: 'launchring', x: brl.x, y: brl.y, maxR: blastR * 0.82, color: '#fde047', life: 0.36, maxLife: 0.36 });
+      this.scorchMarks.push({ x: brl.x, y: brl.y, r: 54 });
+      if (this.scorchMarks.length > 55) this.scorchMarks.shift();
+      this.addFloatText(brl.x, brl.y - 24, 'BOOM!', '#fde047', 17);
+
+      // Shatter nearby destructible cracked cover walls!
+      for (let wi = 0; wi < this.map.walls.length; wi++) {
+        const w = this.map.walls[wi];
+        if (!w.destructible || w.destroyed) continue;
+        const cx = clamp(brl.x, w.x, w.x + w.w), cy = clamp(brl.y, w.y, w.y + w.h);
+        if (Math.hypot(brl.x - cx, brl.y - cy) < blastR) {
+          this.damageDestructibleWall(wi, 360, attacker);
+        }
+      }
+
+      // Blast & knock back nearby Mechs (damages enemies of the shooter, or anyone nearby if neutral)
+      for (const m of this.mechs) {
+        if (!m.alive) continue;
+        if (attacker && m.team === attacker.team && m !== attacker) continue;
+        const d = Math.hypot(m.x - brl.x, m.y - brl.y);
+        if (d < blastR) {
+          const falloff = clamp(1 - (d / blastR) * 0.55, 0.35, 1);
+          const selfMul = (m === attacker) ? 0.35 : 1.0;
+          const bDmg = Math.round(220 * falloff * selfMul);
+          const ka = Math.atan2(m.y - brl.y, m.x - brl.x);
+          m.vx += Math.cos(ka) * 520 * falloff;
+          m.vy += Math.sin(ka) * 520 * falloff;
+          this.applyDamage(m, bDmg, attacker, 'BARREL', ka);
+        }
+      }
+
+      // Also blast the Raid Boss if lured next to a volatile barrel!
+      if ((this.mode === 'boss_raid' || this.mode === 'survival') && this.boss && this.boss.alive) {
+        const bd = Math.hypot(this.boss.x - brl.x, this.boss.y - brl.y);
+        if (bd < blastR + this.boss.radius) {
+          const bDmg = 340;
+          this.boss.hp = Math.max(0, this.boss.hp - bDmg);
+          this.boss.hitFlash = 0.14;
+          this.addFloatText(this.boss.x, this.boss.y - 34, `BARREL -${bDmg}!`, '#fde047', 16);
+          if (attacker && attacker.isPlayer) this.triggerHitMarker(this.boss.hp <= 0 ? 'kill' : 'crit');
+          if (this.boss.hp <= 0) {
+            this.boss.alive = false;
+            this.audio.explosion();
+            if (this.mode === 'boss_raid') this.finishMatch('blue');
+          }
+        }
+      }
+
+      // Chain-detonate any other explosive barrel caught in the blast!
+      for (const other of (this.barrels || [])) {
+        if (!other.alive || other === brl) continue;
+        if (Math.hypot(other.x - brl.x, other.y - brl.y) < 250) {
+          other.lastAttacker = attacker || other.lastAttacker;
+          if (other.fuseTimer <= 0) other.fuseTimer = 0.13;
+        }
+      }
+    }
+
     explodeSplash(pr, directVictim = null) {
       this.audio.explosion();
       this.spawnBurst(pr.x, pr.y, pr.color || '#f97316', 18);
       this.spawnSmoke(pr.x, pr.y, 5, 13, 52);
       this.shockwaves.push({ x: pr.x, y: pr.y, r: 10, maxR: Math.max(65, pr.splash), color: pr.color || '#f97316', life: 0.28, maxLife: 0.28 });
+      for (const brl of (this.barrels || [])) {
+        if (!brl.alive) continue;
+        if (Math.hypot(brl.x - pr.x, brl.y - pr.y) < pr.splash + brl.r) {
+          this.damageBarrel(brl, Math.round(pr.damage * 0.9), pr.owner);
+        }
+      }
       for (let wi = 0; wi < this.map.walls.length; wi++) {
         const w = this.map.walls[wi];
         if (!w.destructible || w.destroyed) continue;
@@ -5175,12 +5694,29 @@
       ctx.scale(zoom, zoom);
       ctx.translate(-this.cam.x, -this.cam.y);
 
-      ctx.drawImage(this.floorCanvas, 0, 0);
+      // Compute exact visible world viewport bounds for fast culling (5x less pixel fill & draw calls!)
+      const halfW = (w * 0.5) / zoom + 130;
+      const halfH = (h * 0.5) / zoom + 130;
+      const vMinX = this.cam.x - halfW, vMaxX = this.cam.x + halfW;
+      const vMinY = this.cam.y - halfH, vMaxY = this.cam.y + halfH;
+      const inView = (x, y, pad = 60) => x + pad >= vMinX && x - pad <= vMaxX && y + pad >= vMinY && y - pad <= vMaxY;
+
+      // Cropped Floor Blit: only draw the visible slice of the 3000x1900 arena floor!
+      const fx0 = Math.max(0, Math.floor(vMinX));
+      const fy0 = Math.max(0, Math.floor(vMinY));
+      const fx1 = Math.min(this.floorCanvas.width, Math.ceil(vMaxX));
+      const fy1 = Math.min(this.floorCanvas.height, Math.ceil(vMaxY));
+      if (fx1 > fx0 && fy1 > fy0) {
+        ctx.drawImage(this.floorCanvas, fx0, fy0, fx1 - fx0, fy1 - fy0, fx0, fy0, fx1 - fx0, fy1 - fy0);
+      }
       R.drawDestructibleWalls(ctx, this.map, this.elapsed);
-      for (const h of (this.map.hazards || [])) R.drawMapHazard(ctx, h, this.elapsed);
+      for (const h of (this.map.hazards || [])) {
+        if (inView(h.x, h.y, (h.r || 70) + 20)) R.drawMapHazard(ctx, h, this.elapsed);
+      }
 
       // Subtle Armored Mech Boot Footprints + Hover Anti-Grav Energy Ripples on Arena Deck
       for (const fp of this.footprints) {
+        if (!inView(fp.x, fp.y, 40)) continue;
         if (fp.hover) {
           const a = clamp(fp.life / (fp.maxLife || 0.9), 0, 1);
           ctx.save();
@@ -5200,55 +5736,60 @@
       }
 
       for (const sc of this.scorchMarks) {
-        const g = ctx.createRadialGradient(sc.x, sc.y, 2, sc.x, sc.y, sc.r);
-        g.addColorStop(0, 'rgba(6, 8, 10, 0.58)');
-        g.addColorStop(1, 'rgba(6, 8, 10, 0)');
-        ctx.fillStyle = g;
+        if (!inView(sc.x, sc.y, sc.r + 10)) continue;
+        ctx.fillStyle = 'rgba(6, 8, 10, 0.34)';
         ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(6, 8, 10, 0.28)';
+        ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r * 0.56, 0, Math.PI * 2); ctx.fill();
       }
 
       if (this.mode === 'control') {
-        for (const b of this.beacons) R.drawBeacon(ctx, b, this.elapsed);
+        for (const b of this.beacons) if (inView(b.x, b.y, b.r + 30)) R.drawBeacon(ctx, b, this.elapsed);
       } else if (this.mode === 'gemgrab') {
-        R.drawGemMine(ctx, this.map.width * 0.5, this.map.height * 0.5, this.elapsed);
-        for (const gm of this.gems) R.drawGemItem(ctx, gm, this.elapsed);
+        if (inView(this.map.width * 0.5, this.map.height * 0.5, 110)) R.drawGemMine(ctx, this.map.width * 0.5, this.map.height * 0.5, this.elapsed);
+        for (const gm of this.gems) if (inView(gm.x, gm.y, 30)) R.drawGemItem(ctx, gm, this.elapsed);
       } else if (this.mode === 'showdown' || this.mode === 'duo_showdown') {
-        for (const cr of this.powerCrates) R.drawPowerCrate(ctx, cr, this.elapsed);
-        for (const pc of this.powerCubes) R.drawPowerCube(ctx, pc, this.elapsed);
+        for (const cr of this.powerCrates) if (inView(cr.x, cr.y, 45)) R.drawPowerCrate(ctx, cr, this.elapsed);
+        for (const pc of this.powerCubes) if (inView(pc.x, pc.y, 35)) R.drawPowerCube(ctx, pc, this.elapsed);
       } else if (this.mode === 'heist') {
-        for (const sf of this.safes) R.drawHeistSafe(ctx, sf, this.elapsed);
+        for (const sf of this.safes) if (inView(sf.x, sf.y, 90)) R.drawHeistSafe(ctx, sf, this.elapsed);
       } else if (this.mode === 'payload' && this.payload) {
         R.drawPayloadConvoy(ctx, this.payload, this.elapsed);
       }
-      for (const pad of this.repairPads) R.drawRepairPad(ctx, pad, this.elapsed);
-      for (const term of this.terminals) R.drawMapTerminal(ctx, term, this.elapsed);
-      for (const st of this.orbitalStrikes) R.drawOrbitalStrike(ctx, st, this.elapsed);
-      for (const mn of this.mines) R.drawMine(ctx, mn, this.elapsed);
-      for (const bar of this.barriers) R.drawStasisBarrier(ctx, bar, this.elapsed);
-      for (const dome of this.domes) R.drawTacticalDome(ctx, dome, this.elapsed);
+      for (const pad of this.repairPads) if (inView(pad.x, pad.y, 55)) R.drawRepairPad(ctx, pad, this.elapsed);
+      for (const term of this.terminals) if (inView(term.x, term.y, 65)) R.drawMapTerminal(ctx, term, this.elapsed);
+      for (const brl of (this.barrels || [])) if (inView(brl.x, brl.y, 60)) R.drawExplosiveBarrel(ctx, brl, this.elapsed);
+      for (const st of this.orbitalStrikes) if (inView(st.x, st.y, (st.r || 120) + 20)) R.drawOrbitalStrike(ctx, st, this.elapsed);
+      for (const mn of this.mines) if (inView(mn.x, mn.y, 30)) R.drawMine(ctx, mn, this.elapsed);
+      for (const bar of this.barriers) if (inView(bar.x, bar.y, 130)) R.drawStasisBarrier(ctx, bar, this.elapsed);
+      for (const dome of this.domes) if (inView(dome.x, dome.y, dome.r + 30)) R.drawTacticalDome(ctx, dome, this.elapsed);
 
-      for (const ew of this.empWaves) R.drawEmpWave(ctx, ew, this.elapsed);
+      for (const ew of this.empWaves) if (inView(ew.x, ew.y, ew.maxR + 30)) R.drawEmpWave(ctx, ew, this.elapsed);
 
       for (const m of this.mechs) {
-        if (m.alive && m.jumpTimer <= 0) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
+        if (m.alive && m.jumpTimer <= 0 && inView(m.x, m.y, 95)) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
       }
       for (const m of this.mechs) {
-        if (m.alive && m.jumpTimer > 0) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
+        if (m.alive && m.jumpTimer > 0 && inView(m.x, m.y, 110)) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
       }
-      if ((this.mode === 'boss_raid' || this.mode === 'survival') && this.boss && this.boss.alive) {
+      if (this.player && this.player.alive && this.damageArcs && this.damageArcs.length) {
+        R.drawDamageArcs(ctx, this.player.x, this.player.y, MECH_DEFS[this.player.mechId].radius, this.damageArcs);
+      }
+      if ((this.mode === 'boss_raid' || this.mode === 'survival') && this.boss && this.boss.alive && inView(this.boss.x, this.boss.y, 160)) {
         R.drawBossMech(ctx, this.boss, this.elapsed);
       }
       for (const dr of this.drones) {
-        R.drawSupportDrone(ctx, dr, this.elapsed);
+        if (inView(dr.x, dr.y, 40)) R.drawSupportDrone(ctx, dr, this.elapsed);
       }
       if (this.mode === 'showdown' || this.mode === 'duo_showdown') {
-        R.drawStormZone(ctx, this.map.width * 0.5, this.map.height * 0.5, this.stormRadius, this.map.width, this.map.height, this.elapsed);
+        R.drawStormZone(ctx, this.map.width * 0.5, this.map.height * 0.5, this.stormRadius, this.map.width, this.map.height, this.elapsed, { minX: vMinX, maxX: vMaxX, minY: vMinY, maxY: vMaxY });
       }
 
       if (this.lockTarget && this.lockPct > 0) R.drawLockReticle(ctx, this.lockTarget, this.lockPct, this.elapsed);
 
-      // Billowing Dark Battlefield Smoke Plumes (drawn before additive bloom so fire shines through smoke!)
+      // Billowing Dark Battlefield Smoke Plumes (culled to visible screen!)
       for (const sm of this.smoke) {
+        if (!inView(sm.x, sm.y, sm.size + 10)) continue;
         const a = clamp(sm.life / sm.maxLife, 0, 1) * 0.48;
         ctx.fillStyle = `rgba(${sm.dark}, ${sm.dark + 3}, ${sm.dark + 6}, ${a.toFixed(3)})`;
         ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.size, 0, Math.PI * 2); ctx.fill();
@@ -5258,9 +5799,9 @@
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      for (const fx of this.abilityFx) R.drawAbilityFx(ctx, fx, this.elapsed);
+      for (const fx of this.abilityFx) if (inView(fx.x, fx.y, (fx.maxR || 90) + 30)) R.drawAbilityFx(ctx, fx, this.elapsed);
       for (const bt of this.beamTrails) R.drawBeamTrail(ctx, bt, this.elapsed);
-      for (const sw of this.shockwaves) R.drawShockwave(ctx, sw);
+      for (const sw of this.shockwaves) if (inView(sw.x, sw.y, sw.maxR + 20)) R.drawShockwave(ctx, sw);
 
       for (const ab of this.arcBolts) {
         const mx = (ab.x1 + ab.x2) * 0.5 + (Math.random() - 0.5) * 28;
@@ -5273,10 +5814,11 @@
         ctx.stroke();
       }
 
-      for (const mf of this.muzzleFlashes) R.drawMuzzleFlash(ctx, mf);
-      for (const pr of this.projectiles) R.drawProjectile(ctx, pr, this.elapsed);
+      for (const mf of this.muzzleFlashes) if (inView(mf.x, mf.y, 40)) R.drawMuzzleFlash(ctx, mf);
+      for (const pr of this.projectiles) if (inView(pr.x, pr.y, 60)) R.drawProjectile(ctx, pr, this.elapsed);
 
       for (const pt of this.particles) {
+        if (!inView(pt.x, pt.y, 16)) continue;
         ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
         ctx.fillStyle = pt.color;
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
@@ -5285,6 +5827,7 @@
       ctx.restore();
 
       for (const ft of this.floatTexts) {
+        if (!inView(ft.x, ft.y, 60)) continue;
         ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
         ctx.font = `900 ${ft.size}px "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
@@ -5297,6 +5840,11 @@
 
       // Live Weather & Time-of-Day Lighting Shifts (Sandstorms / Snow Squalls / Volcanic Embers / Night-Ops!)
       R.drawLiveWeather(ctx, this.map.theme, w, h, this.elapsed, this.gfxMode);
+
+      // Screen-Space Tactical Crosshair Hit-Marker (White Hit / Gold Backshot Crit / Crimson Kill X!)
+      if (this.hitMarker && this.hitMarker.timer > 0) {
+        R.drawHitMarker(ctx, this.mouse.x, this.mouse.y, this.hitMarker);
+      }
 
       // Always-Visible On-Screen Edge Waypoints for Off-Screen Control Posts (A, B, C)!
       if (this.mode === 'control') {
@@ -5485,28 +6033,20 @@
     }
 
     drawMinimap() {
+      // Throttle radar redraws to every 2nd frame (~15 Hz) & use pre-baked 256x162 terrain thumbnail!
+      this.miniFrameTick = ((this.miniFrameTick || 0) + 1) % 2;
+      if (this.miniFrameTick !== 0) return;
+
       const ctx = this.miniCtx;
       const mw = this.miniCanvas.width, mh = this.miniCanvas.height;
       const sx = mw / this.map.width, sy = mh / this.map.height;
 
-      // 1) Crisp Live Miniature Terrain Snapshot of the Actual Arena!
-      ctx.fillStyle = '#08101a';
-      ctx.fillRect(0, 0, mw, mh);
-      if (this.floorCanvas) {
-        ctx.globalAlpha = 0.72;
-        ctx.drawImage(this.floorCanvas, 0, 0, mw, mh);
-        ctx.globalAlpha = 1;
-      }
-      // Subtle dark tactical radar tint & coordinate grid
-      ctx.fillStyle = 'rgba(6, 14, 24, 0.36)';
-      ctx.fillRect(0, 0, mw, mh);
-      ctx.strokeStyle = 'rgba(56, 242, 255, 0.12)';
-      ctx.lineWidth = 1;
-      for (let gx = mw * 0.25; gx < mw; gx += mw * 0.25) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, mh); ctx.stroke();
-      }
-      for (let gy = mh * 0.33; gy < mh; gy += mh * 0.33) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(mw, gy); ctx.stroke();
+      // 1) Instant 1:1 Pre-Baked Miniature Terrain Snapshot (zero 3000x1900 downscale per frame!)
+      if (this.miniFloorCanvas) {
+        ctx.drawImage(this.miniFloorCanvas, 0, 0);
+      } else {
+        ctx.fillStyle = '#08101a';
+        ctx.fillRect(0, 0, mw, mh);
       }
 
       // 2) Animated Cyan Tactical Radar Scanline Sweep
@@ -5598,7 +6138,12 @@
         }
       }
 
-      // 7) Player Vision Cone + Oriented Directional Mech Chevron Arrows!
+      // 7) Explosive Chokepoint Barrels + Player Vision Cone + Oriented Directional Mech Chevron Arrows!
+      for (const brl of (this.barrels || [])) {
+        if (!brl.alive) continue;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.arc(brl.x * sx, brl.y * sy, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
       if (this.player && this.player.alive) {
         const px = this.player.x * sx, py = this.player.y * sy;
         ctx.save();
@@ -5663,10 +6208,14 @@
           this.fpsCount = 0; this.fpsAccum = 0;
         }
 
-        if (!this.paused && !this.isModalOpen()) {
-          this.update(dt);
+        try {
+          if (!this.paused && !this.isModalOpen()) {
+            this.update(dt);
+          }
+          this.render();
+        } catch (err) {
+          console.error('Arena frame error:', err);
         }
-        this.render();
         this.scheduleNextFrame();
       }, interval);
     }

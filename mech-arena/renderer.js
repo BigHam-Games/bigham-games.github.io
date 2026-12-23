@@ -93,6 +93,20 @@
           // Smooth dark basalt deck plates with subtle warm seams
           const cr = Math.abs(tileFbm(u, v, 5) - 0.5);
           if (cr < 0.016) h -= 0.36;
+        } else if (theme === 'abyssal') {
+          // Underwater glass dome skylight panels + subtle caustic wave ripples!
+          const gx = x % 64, gy = y % 64;
+          if (gx < 3 || gy < 3) h -= 0.32;
+          else h += Math.sin((u + v) * Math.PI * 6 + tileFbm(u, v, 4) * 3.5) * 0.14;
+        } else if (theme === 'orbital') {
+          // Deep-space starport carbon deck tiles with crisp recessed docking lanes
+          const gx = x % 85, gy = y % 85;
+          if (gx < 2 || gy < 2) h -= 0.30;
+          else if ((x % 17 === 0) && (y % 17 === 0)) h += 0.16;
+        } else if (theme === 'jungle') {
+          // Ancient overgrown mossy stone temple flagstones
+          const gx = x % 64, gy = (y + Math.floor(x / 64) * 32) % 64;
+          if (gx < 3 || gy < 3) h -= 0.34;
         }
         hBuf[y * sz + x] = h;
       }
@@ -121,6 +135,14 @@
         if (theme === 'volcanic' && h < 0.09) {
           const lava = clamp((0.09 - h) * 4.0, 0, 0.65);
           r = lerp(r, 235, lava); g = lerp(g, 92, lava); b = lerp(b, 24, lava);
+        } else if (theme === 'abyssal' && h > 0.72) {
+          const caust = clamp((h - 0.72) * 2.2, 0, 0.55);
+          r = lerp(r, 90, caust); g = lerp(g, 228, caust); b = lerp(b, 250, caust);
+        } else if (theme === 'orbital' && hash2(x * 3, y * 7) > 0.996) {
+          r = 210; g = 185; b = 255;
+        } else if (theme === 'jungle' && h < 0.20) {
+          const moss = clamp((0.20 - h) * 3.0, 0, 0.65);
+          r = lerp(r, 34, moss); g = lerp(g, 138, moss); b = lerp(b, 62, moss);
         }
 
         const idx = (y * sz + x) * 4;
@@ -707,46 +729,76 @@
     const bType = boss.bossType || 'colossus';
     const isHydra = bType === 'hydra';
     const isValk = bType === 'valkyrie';
+    const isTremor = bType === 'tremor';
+    const isAeon = bType === 'aeon';
+    const isHoverBoss = isHydra || isAeon;
     const pCol = isHydra
       ? (phase === 3 ? '#e879f9' : phase === 2 ? '#38bdf8' : '#22d3ee')
       : isValk
         ? (phase === 3 ? '#fde047' : phase === 2 ? '#fb7185' : '#f43f5e')
-        : (phase === 3 ? '#f43f5e' : phase === 2 ? '#f59e0b' : '#38f2ff');
+        : isTremor
+          ? (phase === 3 ? '#ef4444' : phase === 2 ? '#f97316' : '#f59e0b')
+          : isAeon
+            ? (phase === 3 ? '#f472b6' : phase === 2 ? '#a855f7' : '#38f2ff')
+            : (phase === 3 ? '#f43f5e' : phase === 2 ? '#f59e0b' : '#38f2ff');
     const [pr, pg, pb] = hexToRgb(pCol);
     const jumpLift = isValk && (boss.jumpTimer || 0) > 0 ? Math.sin(clamp(boss.jumpTimer / 0.85, 0, 1) * Math.PI) : 0;
-    const hoverBob = isHydra ? Math.sin(elapsed * 3.8) * 5.5 : 0;
+    const hoverBob = isHoverBoss ? Math.sin(elapsed * 3.8) * 5.5 : 0;
 
     ctx.save();
     ctx.translate(boss.x, boss.y);
 
-    // 1) Sweeping Thermal Laser Telegraph OR Blazing Mega-Laser Beam!
+    // TREMOR-X BURROWED STATE: Churning Seismic Mound + Pulsing Eruption Danger Ring!
+    if (isTremor && (boss.burrowTimer || 0) > 0) {
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 22);
+      ctx.fillStyle = `rgba(249, 115, 22, ${(0.14 + pulse * 0.14).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(0, 0, 220, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 220, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath(); ctx.arc(0, 0, 44 + pulse * 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 28 + pulse * 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ TREMOR-X BURROWING — MOVE!', 0, -56);
+      ctx.restore();
+      return;
+    }
+
+    // 1) Sweeping Thermal Laser Telegraph OR Blazing Mega-Laser Beam (Twin Parallel Beams for Aeon Carrier!)
     if (boss.laserState === 'charge' || boss.laserState === 'fire') {
       ctx.save();
       ctx.rotate(boss.laserAngle || boss.aimAngle);
-      if (boss.laserState === 'charge') {
-        const blink = 0.35 + 0.45 * Math.sin(elapsed * 26);
-        ctx.strokeStyle = `rgba(248, 113, 113, ${blink.toFixed(2)})`;
-        ctx.lineWidth = 5;
-        ctx.setLineDash([18, 12]);
-        ctx.beginPath(); ctx.moveTo(56, 0); ctx.lineTo(1350, 0); ctx.stroke();
-        ctx.setLineDash([]);
-      } else {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.45)`;
-        ctx.lineWidth = 42;
-        ctx.beginPath(); ctx.moveTo(52, 0); ctx.lineTo(1350, 0); ctx.stroke();
-        ctx.strokeStyle = pCol;
-        ctx.lineWidth = 18;
-        ctx.beginPath(); ctx.moveTo(52, 0); ctx.lineTo(1350, 0); ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 6.5;
-        ctx.beginPath(); ctx.moveTo(52, 0); ctx.lineTo(1350, 0); ctx.stroke();
+      const beamOffsets = isAeon ? [-34, 34] : [0];
+      for (const oy of beamOffsets) {
+        if (boss.laserState === 'charge') {
+          const blink = 0.35 + 0.45 * Math.sin(elapsed * 26);
+          ctx.strokeStyle = `rgba(248, 113, 113, ${blink.toFixed(2)})`;
+          ctx.lineWidth = 5;
+          ctx.setLineDash([18, 12]);
+          ctx.beginPath(); ctx.moveTo(56, oy); ctx.lineTo(1350, oy); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.45)`;
+          ctx.lineWidth = isAeon ? 28 : 42;
+          ctx.beginPath(); ctx.moveTo(52, oy); ctx.lineTo(1350, oy); ctx.stroke();
+          ctx.strokeStyle = pCol;
+          ctx.lineWidth = isAeon ? 12 : 18;
+          ctx.beginPath(); ctx.moveTo(52, oy); ctx.lineTo(1350, oy); ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = isAeon ? 4.5 : 6.5;
+          ctx.beginPath(); ctx.moveTo(52, oy); ctx.lineTo(1350, oy); ctx.stroke();
+        }
       }
       ctx.restore();
     }
 
     // 2) Colossal Shadow + Phase Ground Danger Ring
-    const liftOff = jumpLift * 36 + (isHydra ? 14 : 0);
+    const liftOff = jumpLift * 36 + (isHoverBoss ? 14 : 0);
     const sh = ctx.createRadialGradient(18 + liftOff, 22 + liftOff, 10, 18 + liftOff, 22 + liftOff, boss.radius * 1.75);
     sh.addColorStop(0, `rgba(2, 4, 8, ${(0.72 - jumpLift * 0.25).toFixed(2)})`);
     sh.addColorStop(1, 'rgba(2, 4, 8, 0)');
@@ -759,8 +811,8 @@
     ctx.beginPath(); ctx.arc(0, 0, boss.radius + 16, elapsed * 0.9, elapsed * 0.9 + Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
-    if (isHydra) {
-      // HYDRA-07 Anti-Grav Cryo Downdraft Glow Ring on Arena Floor
+    if (isHoverBoss) {
+      // Anti-Grav Downdraft Glow Ring on Arena Floor
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const hg = ctx.createRadialGradient(0, 0, 14, 0, 0, boss.radius * 1.6);
@@ -776,7 +828,7 @@
     ctx.translate(0, -hoverBob);
     ctx.scale(sc, sc);
 
-    // 3) Lower Chassis: Hydra Repulsor Pods OR Valkyrie Twin Thruster Wings OR Colossus 6 Hexapod Legs!
+    // 3) Lower Chassis: Hydra/Aeon Hover Pods OR Valkyrie Wings OR Tremor-X Armored Treads OR Ironclad 6 Hexapod Legs!
     if (isHydra) {
       ctx.save();
       ctx.rotate(elapsed * 0.55);
@@ -787,6 +839,33 @@
         metalPlate(ctx, 34, -14, 42, 28, '#38bdf8', '#0c4a6e', '#070a0f', true);
         opticLens(ctx, 64, 0, 9.5, '#ffffff', pCol);
         ctx.restore();
+      }
+      ctx.restore();
+    } else if (isAeon) {
+      // AEON CARRIER: Colossal Twin-Deck Hovering Mothership Flight Wings + 4 Plasma Levitation Engines!
+      ctx.save();
+      ctx.rotate(boss.aimAngle || 0);
+      sculptPlate(ctx, [[34, -26], [10, -86], [-56, -78], [-64, -24]], '#4c1d95', '#1e1b4b', '#09071a', '#05040d', true);
+      sculptPlate(ctx, [[34, 26], [10, 86], [-56, 78], [-64, 24]], '#4c1d95', '#1e1b4b', '#09071a', '#05040d', true);
+      // Glowing cyan drone launch-bay runway strips on both flight decks
+      ctx.fillStyle = '#38f2ff';
+      ctx.fillRect(-38, -66, 46, 5);
+      ctx.fillRect(-38, 61, 46, 5);
+      for (const [ex, ey] of [[-48, -54], [-48, 54], [6, -68], [6, 68]]) {
+        opticLens(ctx, ex, ey, 8.2, '#ffffff', pCol);
+      }
+      ctx.restore();
+    } else if (isTremor) {
+      // TREMOR-X: Heavy Armored Subterranean Seismic Caterpillar Treads + Side Stabilizer Claws!
+      ctx.save();
+      ctx.rotate(boss.aimAngle || 0);
+      for (const side of [-1, 1]) {
+        metalPlate(ctx, -56, side * 44 - 14, 96, 28, '#78350f', '#292524', '#09090b', true);
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.4;
+        const tOff = ((elapsed * 45) % 16);
+        for (let tx = -48 + tOff; tx < 34; tx += 16) {
+          ctx.beginPath(); ctx.moveTo(tx, side * 44 - 12); ctx.lineTo(tx, side * 44 + 12); ctx.stroke();
+        }
       }
       ctx.restore();
     } else if (isValk) {
@@ -855,11 +934,31 @@
     } else if (isValk) {
       sculptPlate(ctx, [[68, 0], [28, 30], [-30, 38], [-54, 18], [-54, -18], [-30, -38], [28, -30]], '#f43f5e', '#9f1239', '#3b0718', '#05080d', true);
       sculptPlate(ctx, [[44, 0], [14, 16], [-26, 18], [-34, 0], [-26, -18], [14, -16]], '#fef08a', '#b45309', '#451a03', '#070a0f', true);
+    } else if (isTremor) {
+      // TREMOR-X: Segmented Drill-Worm Carapace + Spinning Golden-Titanium Helical Drill Nose Cone!
+      sculptPlate(ctx, [[42, -32], [42, 32], [-48, 36], [-62, 18], [-62, -18], [-48, -36]], '#b45309', '#451a03', '#1c0a02', '#070a0f', true);
+      for (const rx of [-36, -14, 8]) {
+        metalPlate(ctx, rx, -28, 12, 56, '#f59e0b', '#78350f', '#070a0f', false);
+      }
+      // Giant Spinning Helical Drill Cone at Prow!
+      sculptPlate(ctx, [[104, 0], [40, 32], [40, -32]], '#fef08a', '#d97706', '#78350f', '#070a0f', true);
+      ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3.4;
+      const dPhase = (elapsed * 42) % 18;
+      for (let dx = 46 + dPhase; dx < 96; dx += 18) {
+        const halfH = Math.max(4, (104 - dx) * 0.48);
+        ctx.beginPath(); ctx.moveTo(dx, -halfH); ctx.lineTo(dx - 8, halfH); ctx.stroke();
+      }
+    } else if (isAeon) {
+      // AEON CARRIER: Sleek Twin-Core Mothership Command Bridge + Dual Golden Energy Cores!
+      sculptPlate(ctx, [[70, -14], [70, 14], [32, 40], [-46, 42], [-64, 20], [-64, -20], [-46, -42], [32, -40]], '#818cf8', '#312e81', '#0f0e28', '#05040d', true);
+      sculptPlate(ctx, [[46, -10], [46, 10], [16, 22], [-34, 22], [-44, 0], [-34, -22], [16, -22]], '#c084fc', '#4c1d95', '#1e0b36', '#070a0f', true);
+      opticLens(ctx, 10, -24, 11.5, '#ffffff', '#fde047');
+      opticLens(ctx, 10, 24, 11.5, '#ffffff', '#fde047');
     } else {
       sculptPlate(ctx, [[56, -24], [56, 24], [28, 48], [-38, 48], [-58, 24], [-58, -24], [-38, -48], [28, -48]], '#525f70', '#232c38', '#0e131b', '#05080d', true);
       sculptPlate(ctx, [[34, -18], [34, 18], [-22, 26], [-34, -26]], '#7f1d1d', '#450a0a', '#1c0406', '#070a0f', true);
     }
-    opticLens(ctx, 30, 0, 13, '#ffffff', pCol);
+    if (!isTremor) opticLens(ctx, 30, 0, 13, '#ffffff', pCol);
 
     // EXPOSED GLOWING REAR WEAK SPOT CORE (Hit from behind for 2.0× WEAK SPOT CRIT!)
     ctx.save();
@@ -1081,6 +1180,46 @@
         const rx = ((i * 181 + elapsed * 140) % (w + 80)) - 40;
         const ry = ((i * 127 + elapsed * 420) % (h + 80)) - 40;
         ctx.moveTo(rx, ry); ctx.lineTo(rx + 6, ry + 18);
+      }
+      ctx.stroke();
+    } else if (theme === 'abyssal') {
+      // Abyssal Glass Dome: Deep-Sea Bioluminescent Bubbles + Overhead Ocean Caustic Rays!
+      ctx.fillStyle = `rgba(8, 145, 178, ${(0.05 + 0.05 * gust).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      const bubs = ultra ? 28 : 16;
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.36)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < bubs; i++) {
+        const bx = ((i * 193 + Math.sin(elapsed * 1.4 + i) * 26) % (w + 40) + w + 40) % (w + 40) - 20;
+        const by = ((i * 151 - elapsed * (28 + (i % 4) * 12)) % (h + 40) + h + 40) % (h + 40) - 20;
+        ctx.beginPath(); ctx.arc(bx, by, 2.2 + (i % 3) * 1.6, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (theme === 'orbital') {
+      // Orbital Zero-G Deck: Parallax Drifting Starfield Motes + Cosmic Aurora Shimmer!
+      ctx.fillStyle = `rgba(124, 58, 237, ${(0.04 + 0.05 * gust).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      const stars = ultra ? 36 : 20;
+      for (let i = 0; i < stars; i++) {
+        const sx = ((i * 223 - elapsed * (18 + (i % 3) * 14)) % (w + 40) + w + 40) % (w + 40) - 20;
+        const sy = ((i * 179 + elapsed * 7) % (h + 40)) - 20;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(216, 180, 254, 0.58)' : 'rgba(186, 230, 253, 0.45)';
+        ctx.beginPath(); ctx.arc(sx, sy, i % 4 === 0 ? 2.0 : 1.3, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (theme === 'jungle') {
+      // Overgrown Jungle Ruins: Heavy Tropical Monsoon Rain + Dramatic Lightning Flashes!
+      const flashCycle = (elapsed * 0.22) % 1;
+      if (flashCycle > 0.972) {
+        ctx.fillStyle = 'rgba(220, 252, 231, 0.16)';
+        ctx.fillRect(0, 0, w, h);
+      }
+      const drops = ultra ? 44 : 24;
+      ctx.strokeStyle = `rgba(187, 247, 208, ${(0.16 + 0.18 * gust).toFixed(3)})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = 0; i < drops; i++) {
+        const rx = ((i * 173 + elapsed * 175) % (w + 80)) - 40;
+        const ry = ((i * 127 + elapsed * 510) % (h + 80)) - 40;
+        ctx.moveTo(rx, ry); ctx.lineTo(rx + 8, ry + 22);
       }
       ctx.stroke();
     } else {
@@ -1454,20 +1593,28 @@
     ctx.restore();
   }
 
-  function drawStormZone(ctx, cx, cy, stormR, mapW, mapH, elapsed) {
+  function drawStormZone(ctx, cx, cy, stormR, mapW, mapH, elapsed, vBounds = null) {
+    const r = Math.max(40, stormR);
+    const x0 = vBounds ? Math.max(0, vBounds.minX) : 0;
+    const y0 = vBounds ? Math.max(0, vBounds.minY) : 0;
+    const w0 = vBounds ? Math.min(mapW, vBounds.maxX) - x0 : mapW;
+    const h0 = vBounds ? Math.min(mapH, vBounds.maxY) - y0 : mapH;
+    if (w0 <= 0 || h0 <= 0) return;
     ctx.save();
+    // Clip toxic storm fill strictly to the visible viewport instead of all 3000x1900 pixels!
     ctx.fillStyle = 'rgba(22, 163, 74, 0.24)';
     ctx.beginPath();
-    ctx.rect(0, 0, mapW, mapH);
-    ctx.arc(cx, cy, Math.max(40, stormR), 0, Math.PI * 2, true);
+    ctx.rect(x0, y0, w0, h0);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
     ctx.fill('evenodd');
+    // Fast, crisp double-ring glowing storm border (avoids slow 400-segment setLineDash on giant arcs!)
+    const pulse = 0.72 + 0.28 * Math.sin(elapsed * 5);
+    ctx.strokeStyle = `rgba(74, 222, 128, ${(0.32 * pulse).toFixed(2)})`;
+    ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 4.5;
-    ctx.setLineDash([18, 10]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(40, stormR), elapsed * 0.25, elapsed * 0.25 + Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
@@ -3025,7 +3172,7 @@
         opticLens(ctx, kneeX, kneeY, isHex ? 1.75 : 1.5, '#ffffff', trimCol);
       }
 
-      // Reinforced Octagonal / Hexagonal Under-Chassis Walker Pelvis Ring
+      // Reinforced Octagonal / Hexagonal Under-Chassis Walker Pelvis Ring (no live shadowBlur!)
       const pr = isHex ? 16 : 14.5;
       const pPts = [];
       const pSides = isHex ? 6 : 8;
@@ -3033,7 +3180,7 @@
         const a = (k / pSides) * Math.PI * 2 + (isHex ? 0 : Math.PI / 8);
         pPts.push([Math.cos(a) * pr, Math.sin(a) * pr]);
       }
-      sculptPlate(ctx, pPts, '#5a6878', '#222b36', '#0d1219', '#070a0f', true);
+      sculptPlate(ctx, pPts, '#5a6878', '#222b36', '#0d1219', '#070a0f', false);
     }
     ctx.restore();
 
@@ -4007,10 +4154,147 @@
     ctx.restore();
   }
 
+  // ---- Volatile Explosive Chokepoint Barrel (Ribbed Industrial Fuel Drum + Hazard Core!) ----
+  function drawExplosiveBarrel(ctx, b, elapsed) {
+    if (!b.alive) return;
+    const hpPct = clamp(b.hp / (b.maxHp || 105), 0, 1);
+    const critical = hpPct < 0.62 || (b.fuseTimer || 0) > 0;
+    const shake = critical ? (Math.sin(elapsed * 55 + b.x) * 1.8) : 0;
+
+    ctx.save();
+    ctx.translate(b.x + shake, b.y);
+
+    // Subtle blast-radius hazard ring when damaged or primed!
+    if (critical) {
+      const pulse = 0.55 + 0.45 * Math.sin(elapsed * 22);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${(0.35 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(0, 0, 48 + pulse * 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Cast ground shadow
+    ctx.fillStyle = 'rgba(2, 5, 10, 0.52)';
+    ctx.beginPath(); ctx.ellipse(5, 6, b.r + 3, b.r + 1, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Ribbed crimson-steel industrial drum body
+    const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, b.r + 2);
+    g.addColorStop(0, critical ? '#fde047' : '#fb7185');
+    g.addColorStop(0.45, critical ? '#ea580c' : '#dc2626');
+    g.addColorStop(1, '#450a0a');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#090d14'; ctx.lineWidth = 2.0; ctx.stroke();
+
+    // Steel rim + yellow-black hazard ring
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, b.r - 3.5, elapsed * (critical ? 5 : 0.4), elapsed * (critical ? 5 : 0.4) + Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Top pressure valve + glowing volatile core
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+    opticLens(ctx, 0, 0, critical ? 3.8 : 2.8, '#ffffff', critical ? '#fef08a' : '#f97316');
+
+    // Compact HP bar when damaged
+    if (hpPct < 0.99) {
+      ctx.fillStyle = 'rgba(5, 8, 14, 0.85)';
+      ctx.fillRect(-16, -b.r - 10, 32, 4.5);
+      ctx.fillStyle = critical ? '#fde047' : '#f97316';
+      ctx.fillRect(-15, -b.r - 9, 30 * hpPct, 2.5);
+    }
+    ctx.restore();
+  }
+
+  // ---- Directional Off-Screen / Incoming Damage Indicator Arcs around Player Mech ----
+  function drawDamageArcs(ctx, px, py, radius, arcs) {
+    if (!arcs || !arcs.length) return;
+    ctx.save();
+    ctx.translate(px, py);
+    for (const arc of arcs) {
+      const a = clamp(arc.life / (arc.maxLife || 0.72), 0, 1);
+      const r = radius + 24 + (1 - a) * 10;
+      const spread = 0.36;
+      ctx.save();
+      ctx.rotate(arc.angle);
+      ctx.globalAlpha = a * 0.92;
+      ctx.strokeStyle = arc.crit ? '#fde047' : '#ff3355';
+      ctx.lineWidth = 4.6 * a + 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -spread, spread);
+      ctx.stroke();
+      // Sharp directional warning chevron pointing straight toward the attacker!
+      ctx.fillStyle = arc.crit ? '#fef08a' : '#ff4d6d';
+      ctx.beginPath();
+      ctx.moveTo(r + 11, 0);
+      ctx.lineTo(r + 2, -6);
+      ctx.lineTo(r + 2, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---- Crisp Tactical Crosshair Hit-Marker (White Hit / Gold Backshot Crit / Crimson Kill X!) ----
+  function drawHitMarker(ctx, mx, my, hm) {
+    if (!hm || hm.timer <= 0) return;
+    const prog = 1 - clamp(hm.timer / (hm.maxTimer || 0.22), 0, 1);
+    const a = clamp(1 - prog * prog, 0, 1);
+    const isKill = hm.kind === 'kill';
+    const isCrit = hm.kind === 'crit';
+    const inner = (isKill ? 7 : isCrit ? 6 : 5) + prog * (isKill ? 9 : 5);
+    const outer = inner + (isKill ? 12 : isCrit ? 10 : 7);
+    const col = isKill ? '#ff3355' : isCrit ? '#fde047' : '#ffffff';
+
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.globalAlpha = a;
+
+    // Dark outline for crystal-clear visibility over bright explosions
+    ctx.strokeStyle = 'rgba(5, 8, 14, 0.85)';
+    ctx.lineWidth = isKill ? 5.2 : 4.0;
+    ctx.lineCap = 'round';
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(dx * inner, dy * inner);
+      ctx.lineTo(dx * outer, dy * outer);
+      ctx.stroke();
+    }
+
+    // Crisp bright foreground ticks
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isKill ? 3.0 : isCrit ? 2.6 : 2.0;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(dx * inner, dy * inner);
+      ctx.lineTo(dx * outer, dy * outer);
+      ctx.stroke();
+    }
+
+    if (isKill) {
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 0, 12 + prog * 18, 0, Math.PI * 2); ctx.stroke();
+    } else if (isCrit) {
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CRIT', 0, -outer - 5);
+    }
+    ctx.restore();
+  }
+
   global.MechArenaRenderer = {
     bakeArenaFloor,
     drawDestructibleWalls,
     drawMapHazard,
+    drawExplosiveBarrel,
+    drawDamageArcs,
+    drawHitMarker,
     drawBossMech,
     drawPayloadConvoy,
     drawLiveWeather,

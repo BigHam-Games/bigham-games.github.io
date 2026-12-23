@@ -303,6 +303,150 @@
       ],
     },
 
+    abyssal_dome: {
+      id: 'abyssal_dome',
+      name: 'Abyssal Glass Dome',
+      subtitle: 'Deep-Sea Marine Facility with Bioluminescent Skylights & Hydro Coils',
+      theme: 'abyssal',
+      width: W, height: H,
+      bgCol: '#04141f',
+      floorA: '#133a4f',
+      floorB: '#0a2233',
+      accentCol: '#22d3ee',
+      wallTop: '#4e7a90',
+      wallBot: '#163242',
+      blueSpawns: [{ x: 200, y: 950 }, { x: 225, y: 740 }, { x: 225, y: 1160 }, { x: 325, y: 845 }, { x: 325, y: 1055 }],
+      redSpawns:  [{ x: 2800, y: 950 }, { x: 2775, y: 740 }, { x: 2775, y: 1160 }, { x: 2675, y: 845 }, { x: 2675, y: 1055 }],
+      beacons: [
+        { id: 'A', x: 960,  y: 400,  r: 106 },
+        { id: 'B', x: 1500, y: 950,  r: 120 },
+        { id: 'C', x: 2040, y: 1500, r: 106 },
+      ],
+      repairPads: [
+        { x: 960,  y: 1500, r: 34 }, { x: 2040, y: 400,  r: 34 },
+      ],
+      terminals: [
+        { id: 't1', kind: 'drone',  x: 1500, y: 310,  r: 36 },
+        { id: 't4', kind: 'shield', x: 1500, y: 1590, r: 34 },
+      ],
+      hazards: [
+        { id: 'h1', kind: 'cryo', x: 1180, y: 950, r: 72, period: 10.5, phase: 0 },
+        { id: 'h2', kind: 'emp',  x: 1820, y: 950, r: 72, period: 10.5, phase: 5.0 },
+      ],
+      walls: [
+        { x: 460,  y: 660,  w: 56, h: 580, kind: 'bunker' },
+        { x: 2484, y: 660,  w: 56, h: 580, kind: 'bunker' },
+        { x: 860,  y: 640,  w: 180, h: 54, kind: 'wall' },
+        { x: 1960, y: 640,  w: 180, h: 54, kind: 'wall' },
+        { x: 860,  y: 1206, w: 180, h: 54, kind: 'wall' },
+        { x: 1960, y: 1206, w: 180, h: 54, kind: 'wall' },
+        { x: 1270, y: 690,  w: 110, h: 52, kind: 'crate', destructible: true, maxHp: 360 },
+        { x: 1620, y: 690,  w: 110, h: 52, kind: 'crate', destructible: true, maxHp: 360 },
+        { x: 1270, y: 1158, w: 110, h: 52, kind: 'crate', destructible: true, maxHp: 360 },
+        { x: 1620, y: 1158, w: 110, h: 52, kind: 'crate', destructible: true, maxHp: 360 },
+        { x: 1380, y: 460,  w: 240, h: 48, kind: 'bunker' },
+        { x: 1380, y: 1392, w: 240, h: 48, kind: 'bunker' },
+        { x: 740,  y: 890,  w: 110, h: 120, kind: 'pillar' },
+        { x: 2150, y: 890,  w: 110, h: 120, kind: 'pillar' },
+      ],
+    },
+
+    orbital_deck: {
+      id: 'orbital_deck',
+      name: 'Orbital Zero-G Deck',
+      subtitle: 'Outer-Space Starport Deck with Ion Lanes & Starfield Glass Bridges',
+      theme: 'orbital',
+      width: W, height: H,
+      bgCol: '#070614',
+      floorA: '#201e3c',
+      floorB: '#121126',
+      accentCol: '#c084fc',
+      wallTop: '#645c8a',
+      wallBot: '#211d38',
+      blueSpawns: [{ x: 200, y: 950 }, { x: 220, y: 730 }, { x: 220, y: 1170 }, { x: 320, y: 840 }, { x: 320, y: 1060 }],
+      redSpawns:  [{ x: 2800, y: 950 }, { x: 2780, y: 730 }, { x: 2780, y: 1170 }, { x: 2680, y: 840 }, { x: 2680, y: 1060 }],
+      beacons: [
+        { id: 'A', x: 1500, y: 380,  r: 106 },
+        { id: 'B', x: 1500, y: 950,  r: 118 },
+        { id: 'C', x: 1500, y: 1520, r: 106 },
+      ],
+      repairPads: [
+        { x: 880,  y: 950,  r: 34 }, { x: 2120, y: 950,  r: 34 },
+      ],
+      terminals: [
+        { id: 't1', kind: 'drone',      x: 1140, y: 400,  r: 36 },
+        { id: 't4', kind: 'overcharge', x: 1860, y: 1500, r: 34 },
+      ],
+      hazards: [
+        { id: 'h1', kind: 'emp', x: 1500, y: 660,  r: 70, period: 10.0, phase: 0 },
+        { id: 'h2', kind: 'emp', x: 1500, y: 1240, r: 70, period: 10.0, phase: 5.0 },
+      ],
+      walls: [
+        { x: 450,  y: 620,  w: 54, h: 240, kind: 'bunker' },
+        { x: 450,  y: 1040, w: 54, h: 240, kind: 'bunker' },
+        { x: 2496, y: 620,  w: 54, h: 240, kind: 'bunker' },
+        { x: 2496, y: 1040, w: 54, h: 240, kind: 'bunker' },
+        { x: 980,  y: 560,  w: 210, h: 52, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1810, y: 560,  w: 210, h: 52, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 980,  y: 1288, w: 210, h: 52, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1810, y: 1288, w: 210, h: 52, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1150, y: 840,  w: 76, h: 220, kind: 'pillar' },
+        { x: 1774, y: 840,  w: 76, h: 220, kind: 'pillar' },
+        { x: 760,  y: 250,  w: 220, h: 54, kind: 'wall' },
+        { x: 2020, y: 250,  w: 220, h: 54, kind: 'wall' },
+        { x: 760,  y: 1596, w: 220, h: 54, kind: 'wall' },
+        { x: 2020, y: 1596, w: 220, h: 54, kind: 'wall' },
+      ],
+    },
+
+    jungle_ruins: {
+      id: 'jungle_ruins',
+      name: 'Overgrown Jungle Ruins',
+      subtitle: 'Ancient Mossy Temple Pillars Under Tropical Monsoon Lightning',
+      theme: 'jungle',
+      width: W, height: H,
+      bgCol: '#09190f',
+      floorA: '#2a4a30',
+      floorB: '#19301e',
+      accentCol: '#4ade80',
+      wallTop: '#5e7355',
+      wallBot: '#243322',
+      blueSpawns: [{ x: 200, y: 950 }, { x: 225, y: 740 }, { x: 225, y: 1160 }, { x: 325, y: 845 }, { x: 325, y: 1055 }],
+      redSpawns:  [{ x: 2800, y: 950 }, { x: 2775, y: 740 }, { x: 2775, y: 1160 }, { x: 2675, y: 845 }, { x: 2675, y: 1055 }],
+      beacons: [
+        { id: 'A', x: 920,  y: 1460, r: 106 },
+        { id: 'B', x: 1500, y: 950,  r: 118 },
+        { id: 'C', x: 2080, y: 440,  r: 106 },
+      ],
+      repairPads: [
+        { x: 920,  y: 440,  r: 34 }, { x: 2080, y: 1460, r: 34 },
+      ],
+      terminals: [
+        { id: 't1', kind: 'drone',  x: 1150, y: 950,  r: 36 },
+        { id: 't5', kind: 'strike', x: 1850, y: 950,  r: 34 },
+      ],
+      hazards: [
+        { id: 'h1', kind: 'lava', x: 1500, y: 420,  r: 72, period: 10.5, phase: 0 },
+        { id: 'h2', kind: 'cryo', x: 1500, y: 1480, r: 72, period: 10.5, phase: 5.2 },
+      ],
+      walls: [
+        { x: 460,  y: 700,  w: 58, h: 500, kind: 'bunker' },
+        { x: 2482, y: 700,  w: 58, h: 500, kind: 'bunker' },
+        { x: 760,  y: 660,  w: 120, h: 120, kind: 'pillar' },
+        { x: 2120, y: 660,  w: 120, h: 120, kind: 'pillar' },
+        { x: 760,  y: 1120, w: 120, h: 120, kind: 'pillar' },
+        { x: 2120, y: 1120, w: 120, h: 120, kind: 'pillar' },
+        { x: 1190, y: 620,  w: 170, h: 54, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1640, y: 620,  w: 170, h: 54, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1190, y: 1226, w: 170, h: 54, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1640, y: 1226, w: 170, h: 54, kind: 'crate', destructible: true, maxHp: 380 },
+        { x: 1440, y: 200,  w: 120, h: 90, kind: 'pillar' },
+        { x: 1440, y: 1610, w: 120, h: 90, kind: 'pillar' },
+        { x: 1080, y: 260,  w: 190, h: 52, kind: 'wall' },
+        { x: 1730, y: 1588, w: 190, h: 52, kind: 'wall' },
+      ],
+    },
+
     testrange: {
       id: 'testrange',
       name: 'Combat Test Range',
@@ -339,11 +483,11 @@
     },
   };
 
-  const MAP_ORDER = ['skybridge', 'neon_hangar', 'redrock', 'cryo_dome', 'megacity', 'slag_reactor'];
+  const MAP_ORDER = ['skybridge', 'neon_hangar', 'redrock', 'cryo_dome', 'megacity', 'slag_reactor', 'abyssal_dome', 'orbital_deck', 'jungle_ruins'];
 
   function createLiveMap(mapId) {
     const src = ARENA_MAPS[mapId] || ARENA_MAPS.skybridge;
-    return {
+    const live = {
       ...src,
       walls: src.walls.map((w) => ({
         ...w,
@@ -352,7 +496,43 @@
         destroyed: false,
       })),
       hazards: (src.hazards || []).map((h) => ({ ...h })),
+      barrels: [],
     };
+
+    // Place Volatile Chokepoint Explosive Barrels near Beacons, Cracked Cover & Mid Lanes!
+    const rawBarrels = mapId === 'testrange'
+      ? [
+          { x: 1055, y: 650 }, { x: 1110, y: 690 },
+          { x: 1055, y: 860 }, { x: 1410, y: 750 },
+        ]
+      : [
+          // Flanking mid chokepoints (pairs allow satisfying chain detonations!)
+          { x: live.width * 0.5 - 240, y: live.height * 0.5 - 110 },
+          { x: live.width * 0.5 + 240, y: live.height * 0.5 + 110 },
+          { x: live.width * 0.5 - 210, y: live.height * 0.5 + 175 },
+          { x: live.width * 0.5 + 210, y: live.height * 0.5 - 175 },
+          // Outer lane ambush corners
+          { x: live.width * 0.32, y: live.height * 0.30 },
+          { x: live.width * 0.68, y: live.height * 0.70 },
+        ];
+    live.barrels = rawBarrels.map((b, idx) => {
+      const obj = {
+        id: 'brl_' + idx,
+        x: b.x, y: b.y,
+        homeX: b.x, homeY: b.y,
+        r: 17,
+        hp: 105, maxHp: 105,
+        alive: true,
+        respawnTimer: 0,
+        fuseTimer: 0,
+        lastAttacker: null,
+      };
+      resolveCircleWalls(obj, obj.r + 16, live);
+      obj.homeX = obj.x; obj.homeY = obj.y;
+      return obj;
+    });
+
+    return live;
   }
 
   // ---- Fast Geometry Collision & Reflection Helpers ----

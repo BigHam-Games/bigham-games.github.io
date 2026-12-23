@@ -40,11 +40,12 @@
       transform: translateX(-50%);
       display: flex;
       align-items: center;
+      justify-content: center;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 4px;
+      padding: 4px 8px;
       z-index: 20;
-      max-width: 96vw;
+      max-width: 97vw;
     }
 
     .hub-link {
@@ -403,7 +404,8 @@
     <button id="soundBtn" class="naut-btn">SFX: On</button>
     <button id="saveBtn" class="naut-btn">Save</button>
     <button id="resetBtn" class="naut-btn danger">Reset</button>
-    <button id="helpBtn" class="naut-btn">Guide (H)</button>
+    <button id="phoneModeBtn" class="naut-btn" data-phone-toggle="1" title="Toggle Cell Phone Touch Controls">📱 Phone</button>
+    <button id="helpBtn" class="naut-btn" title="How to Play &amp; Key Controls (I)">Instructions (I)</button>
   </div>
 
   <!-- Top-Left Vitals, Resources & Voyage Progress -->
@@ -491,9 +493,10 @@
   <div id="helpModal" class="modal-overlay">
     <div class="modal-card" style="width: 580px;">
       <div class="modal-head">
-        <h2>Sundrift Odyssey — Explorer's Guide</h2>
+        <h2>Sundrift Odyssey — Instructions (I)</h2>
         <button id="closeHelpBtn" class="naut-btn gold">Set Sail!</button>
       </div>
+      <div style="background:rgba(56,242,255,0.10);border:1px solid rgba(56,242,255,0.38);border-radius:8px;padding:9px 12px;margin:8px 0 12px;font-size:12.5px;line-height:1.5;color:#e2e8f0;"><b>What To Do:</b> Board your ship at the pier with <b>E</b>, sail across 7 ocean regions &amp; 28 islands, open treasure chests, upgrade your ship in the Shipyard (<b>B</b>), light all 8 Lighthouses (<b>M</b>), and battle 4 Colossal Sea Titans! Press <b>I</b> anytime to toggle Instructions.</div>
       <ul style="font-size:13px; line-height:1.68; padding-left:18px; margin:0;">
         <li><b>Giant 24,000 × 24,000 Seamless World:</b> Sail across <b>7 Ocean Regions</b> (Azure Shallows, Emerald Tropics, Amber Archipelago, Sunken Shoals, Cinderpeak Reach, Frostfjord Sea, and Storm Crown Abyss) with <b>28 named islands</b>!</li>
         <li><b>Seamless Sailing &amp; Landing (E):</b> Walk down Port Haven's pier and press <b>E</b> to board your ship. Sail near any island beach and press <b>E</b> to drop anchor &amp; explore on foot! Catch the live <b>Wind</b> arrow for a speed boost.</li>
@@ -511,5 +514,8 @@
   <script src="./renderer.js"></script>
   <script src="./game.js"></script>
   <script src="../bigham-intro.js"></script>
+
+  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "buttons": [{"label": "\u26f5 BOARD", "key": "e", "style": "accent"}, {"label": "\u26a1 Q", "key": "q", "style": "primary"}, {"label": "\ud83d\udca8 DASH", "key": " "}], "leftButtons": [{"label": "\ud83d\uddfa CHART", "key": "m", "style": "mini"}, {"label": "\u2693 DOCK", "key": "b", "style": "mini"}]};</script>
+  <script src="../bigham-mobile.js"></script>
 </body>
 </html>

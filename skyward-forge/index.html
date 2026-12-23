@@ -474,7 +474,8 @@
     <button id="btnMute" class="hud-btn">Sound: On</button>
     <button id="btnSave" class="hud-btn">Save</button>
     <button id="btnReset" class="hud-btn">Reset</button>
-    <button id="btnHelp" class="hud-btn">Guide (H)</button>
+    <button id="phoneModeBtn" class="hud-btn" data-phone-toggle="1" title="Toggle Cell Phone Touch Controls">📱 Phone</button>
+    <button id="btnHelp" class="hud-btn" title="How to Play &amp; Key Controls (I)">Instructions (I)</button>
   </div>
 
   <div class="minimap-wrap">
@@ -510,9 +511,10 @@
   <div id="helpModal" class="modal-backdrop">
     <div class="modal-card" style="width: min(740px, 95vw);">
       <div class="modal-header">
-        <strong style="color:#e6c565; font-size:15px;">Skyward Forge 2D — Champion's Guide</strong>
+        <strong style="color:#e6c565; font-size:15px;">Skyward Forge 2D — Instructions (I)</strong>
         <button id="btnCloseHelp" class="close-btn">Close (Esc)</button>
       </div>
+      <div style="background:rgba(56,242,255,0.10);border:1px solid rgba(56,242,255,0.38);border-radius:8px;padding:9px 12px;margin:8px 0 12px;font-size:12.5px;line-height:1.5;color:#e2e8f0;"><b>What To Do:</b> Explore the open 2D world, collect Aether Parts &amp; Gleams, build contraptions with Gravhand &amp; Quickbuild (<b>B</b>), battle enemies, and glide from high ground with <b>Space</b>! Press <b>I</b> anytime to toggle Instructions.</div>
       <div class="modal-body">
         <div class="help-grid">
           <div class="help-box">
@@ -554,5 +556,8 @@
   <script src="build.js"></script>
   <script src="game.js"></script>
   <script src="../bigham-intro.js"></script>
+
+  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "buttons": [{"label": "\ud83e\ude82 GLIDE", "key": " ", "style": "accent"}, {"label": "\u270b GRAB", "key": "e", "style": "primary"}, {"label": "\ud83d\udd25 Q", "key": "q"}], "leftButtons": [{"label": "\u2699 BUILD", "key": "b", "style": "mini"}]};</script>
+  <script src="../bigham-mobile.js"></script>
 </body>
 </html>

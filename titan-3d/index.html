@@ -40,11 +40,12 @@
       transform: translateX(-50%);
       display: flex;
       align-items: center;
+      justify-content: center;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 4px;
+      padding: 4px 8px;
       z-index: 20;
-      max-width: 96vw;
+      max-width: 97vw;
     }
 
     .hub-link {
@@ -490,7 +491,8 @@
     <button id="raidBtn" class="ctrl-btn danger" title="Launch war machine raid now (Limit: 10 per 2 minutes)">Raid (N) 10/10</button>
     <button id="saveBtn" class="ctrl-btn">Save</button>
     <button id="resetBtn" class="ctrl-btn danger">Reset</button>
-    <button id="helpBtn" class="ctrl-btn">Controls (H)</button>
+    <button id="phoneModeBtn" class="ctrl-btn" data-phone-toggle="1" title="Toggle Cell Phone Touch Controls">📱 Phone</button>
+    <button id="helpBtn" class="ctrl-btn" title="How to Play &amp; Key Controls (I)">Instructions (I)</button>
   </div>
 
   <!-- Left Vitals & Mission HUD -->
@@ -547,7 +549,8 @@
   <!-- Help Modal -->
   <div id="helpModal" class="modal-overlay">
     <div class="modal-card">
-      <h2>Aegis Titan 3D: Frontier 2245 — Controls (Matched to 2D!)</h2>
+      <h2>Aegis Titan 3D: Frontier 2245 — Instructions (I)</h2>
+      <div style="background:rgba(56,242,255,0.10);border:1px solid rgba(56,242,255,0.38);border-radius:8px;padding:9px 12px;margin:8px 0 12px;font-size:12.5px;line-height:1.5;color:#e2e8f0;"><b>What To Do:</b> Move with <b>Arrow Keys / WASD</b> and steer your camera with the <b>Mouse</b>, build 3D turrets &amp; walls to protect your base, hop into your 3D Titan Mech (<b>E</b>) to boost-jump (<b>Space</b>) over obstacles, and destroy enemy raids! Press <b>I</b> anytime to toggle Instructions.</div>
       <ul>
         <li><b>Mouse View &amp; Shooting:</b> Move your mouse over the 3D view to smoothly change camera angle &amp; aim (click the 3D view for full 360° Pointer Lock; press <b>Esc</b> to unlock cursor or <b>V</b> to toggle).</li>
         <li><b>Movement:</b> <b>Arrow Keys</b> (or <b>WASD</b>) move smoothly relative to where you're looking while turning the camera with the mouse! <b>Shift</b> sprints, <b>Space</b> triggers <b>Jetpack Dash-Jump</b>.</li>
@@ -584,5 +587,8 @@
   <script src="./models3d.js"></script>
   <script src="./game3d.js"></script>
   <script src="../bigham-intro.js"></script>
+
+  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "glCanvas", "aimMode": "look3d", "moveKeys": {"up": ["ArrowUp"], "down": ["ArrowDown"], "left": ["ArrowLeft"], "right": ["ArrowRight"]}, "buttons": [{"label": "\ud83d\udd25 FIRE", "mouseButton": 0, "style": "danger"}, {"label": "\ud83d\ude80 JUMP", "key": " ", "style": "accent"}, {"label": "\u26a1 Q", "key": "q", "style": "primary"}, {"label": "\ud83e\udd16 MECH", "key": "e"}, {"label": "\ud83d\udd27 BUILD", "key": "f"}], "leftButtons": []};</script>
+  <script src="../bigham-mobile.js"></script>
 </body>
 </html>

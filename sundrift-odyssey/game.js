@@ -266,7 +266,7 @@
         if (k === 'p') { this.togglePause(); return; }
         if (k === 'm' || code === 'Tab') { e.preventDefault(); this.toggleChartModal(); return; }
         if (k === 'b') { this.toggleShipyardModal(); return; }
-        if (k === 'h') { this.toggleHelpModal(); return; }
+        if (k === 'i' || k === 'h') { this.toggleHelpModal(); return; }
         if (this.paused || this.isModalOpen()) return;
 
         if (k >= '1' && k <= '5') {

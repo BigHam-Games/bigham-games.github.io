@@ -449,6 +449,43 @@
       this.tone(110, 0.36, 'sawtooth', 0.125, 28);
       this.noise(0.34, 0.13, 180);
     }
+    barrelBoom() {
+      this.tone(145, 0.44, 'sawtooth', 0.15, 24);
+      this.tone(72, 0.48, 'sine', 0.16, 22);
+      this.noise(0.42, 0.15, 140);
+    }
+    footstep(weight = 'light') {
+      if (weight === 'hover') {
+        this.tone(190 + Math.random() * 25, 0.09, 'sine', 0.018, 240);
+      } else if (weight === 'heavy') {
+        this.tone(74 + Math.random() * 10, 0.11, 'sine', 0.055, 32);
+        this.noise(0.055, 0.032, 260);
+      } else if (weight === 'medium') {
+        this.tone(108 + Math.random() * 14, 0.075, 'triangle', 0.038, 48);
+        this.noise(0.04, 0.024, 480);
+      } else {
+        this.tone(165 + Math.random() * 22, 0.048, 'triangle', 0.026, 82);
+        this.noise(0.028, 0.018, 820);
+      }
+    }
+    reflect() {
+      this.tone(1180, 0.09, 'sine', 0.065, 1840);
+      this.tone(740, 0.08, 'triangle', 0.045, 1320);
+    }
+    teleport() {
+      this.tone(260, 0.20, 'sine', 0.08, 1280);
+      this.noise(0.14, 0.055, 1600);
+    }
+    hitMarker(kind = 'hit') {
+      if (kind === 'kill') {
+        this.tone(720, 0.07, 'triangle', 0.075, 1180);
+        setTimeout(() => this.tone(1180, 0.11, 'sine', 0.07, 1520), 45);
+      } else if (kind === 'crit') {
+        this.tone(1040, 0.07, 'triangle', 0.075, 1460);
+      } else {
+        this.tone(620 + Math.random() * 60, 0.035, 'triangle', 0.042, 420);
+      }
+    }
     uiClick() {
       this.tone(540, 0.05, 'sine', 0.05, 680);
     }

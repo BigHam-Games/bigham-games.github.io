@@ -531,7 +531,7 @@
           this.togglePause();
           return;
         }
-        if (k === 'h') {
+        if (k === 'i' || k === 'h') {
           const modal = document.getElementById('helpModal');
           this.toggleHelp(!modal || modal.style.display === 'none');
           return;

@@ -3132,7 +3132,7 @@ function loadPreferences() {
     musicVolume:Number.isFinite(saved?.musicVolume)?Math.min(100,Math.max(0,saved.musicVolume)):35,
     effectsVolume:Number.isFinite(saved?.effectsVolume)?Math.min(100,Math.max(0,saved.effectsVolume)):55,
     frameRate:Number.isFinite(saved?.frameRate)?Math.min(60,Math.max(20,Math.round(saved.frameRate/5)*5)):60,
-    creativeMode:saved?.creativeMode===true,
+    creativeMode:false,
     reducedMotion:typeof saved?.reducedMotion==="boolean"?saved.reducedMotion:
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
   };
@@ -4797,8 +4797,32 @@ canvas.addEventListener("pointerdown",event=>{
   act(cursor.x/TILE+camera.x,cursor.y/TILE+camera.y);
 });
 const movement = ["arrowup","arrowleft","arrowdown","arrowright"," "];
+const instructionsDialog=byId("instructions");
+function toggleInstructions() {
+  if (!instructionsDialog) return;
+  if (instructionsDialog.open) {
+    instructionsDialog.close();
+    if (!home.open) canvas.focus({preventScroll:true});
+  } else {
+    keys.clear();
+    closeRecipe();
+    instructionsDialog.showModal();
+  }
+}
+byId("open-instructions").onclick=toggleInstructions;
+byId("home-instructions").onclick=toggleInstructions;
+byId("close-instructions").onclick=toggleInstructions;
+instructionsDialog.addEventListener("close",()=>{if (!home.open) canvas.focus({preventScroll:true});});
+
 window.addEventListener("keydown",event=>{
   const key=event.key.toLowerCase();
+  const inText=event.target && (event.target.tagName==="INPUT" || event.target.tagName==="TEXTAREA" || event.target.tagName==="SELECT");
+  if (key==="i" && !event.ctrlKey && !event.altKey && !event.metaKey && !inText && !byId("confirm").open && !stageStory.active()) {
+    event.preventDefault();
+    if (!event.repeat) toggleInstructions();
+    return;
+  }
+  if (instructionsDialog?.open) return;
   if (home.open || byId("confirm").open || villageDialog.open || stageStory.active() || event.target?.tagName==="SELECT" ||
     (event.target instanceof HTMLButtonElement && key===" ")) return;
   if (key==="p" && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -5018,8 +5042,10 @@ function changePreference(key,value) {
   if (Object.hasOwn(appearanceControls,key)) updateExplorerSprites();
   if (key==="musicTheme") caveAudio.setTheme(value);
   try {
-    localStorage.setItem(PREFERENCES_KEY,JSON.stringify(preferences));
-    byId("home-status").textContent="Preferences saved.";
+    localStorage.setItem(PREFERENCES_KEY,JSON.stringify({...preferences,creativeMode:false}));
+    byId("home-status").textContent=key==="creativeMode"
+      ? (value?"Creative Mode enabled for this session.":"Creative Mode turned off.")
+      : "Preferences saved.";
   } catch {
     byId("home-status").textContent="Preferences applied for this session.";
   }
@@ -5223,7 +5249,7 @@ function frame(now) {
     return;
   }
   if (home.open || gamePaused) return;
-  if (!byId("confirm").open && !villageDialog.open) {
+  if (!byId("confirm").open && !villageDialog.open && !instructionsDialog.open) {
     const steps=Math.ceil(elapsed/.025);
     for (let step=0;step<steps;step++) {
       const dt=elapsed/steps;

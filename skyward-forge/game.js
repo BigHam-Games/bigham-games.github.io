@@ -402,7 +402,7 @@
           if (this.helpOpen) this.toggleHelp(false);
           return;
         }
-        if (code === 'KeyH') {
+        if (code === 'KeyI' || code === 'KeyH') {
           this.toggleHelp();
           return;
         }

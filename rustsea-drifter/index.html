@@ -39,11 +39,12 @@
       transform: translateX(-50%);
       display: flex;
       align-items: center;
+      justify-content: center;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 4px;
+      padding: 4px 8px;
       z-index: 20;
-      max-width: 96vw;
+      max-width: 97vw;
     }
 
     .hub-link {
@@ -393,7 +394,8 @@
     <button id="soundBtn" class="rust-btn">SFX: On</button>
     <button id="saveBtn" class="rust-btn">Save</button>
     <button id="resetBtn" class="rust-btn danger">Reset</button>
-    <button id="helpBtn" class="rust-btn">Manual (H)</button>
+    <button id="phoneModeBtn" class="rust-btn" data-phone-toggle="1" title="Toggle Cell Phone Touch Controls">📱 Phone</button>
+    <button id="helpBtn" class="rust-btn" title="How to Play &amp; Key Controls (I)">Instructions (I)</button>
   </div>
 
   <div id="leftHud" class="panel">
@@ -479,9 +481,10 @@
   <div id="helpModal" class="modal-overlay">
     <div class="modal-card" style="width: 590px;">
       <div class="modal-head">
-        <h2>Rustsea Drifter — UNIT-07 Field Manual</h2>
+        <h2>Rustsea Drifter — Instructions (I)</h2>
         <button id="closeHelpBtn" class="rust-btn amber">Deploy!</button>
       </div>
+      <div style="background:rgba(56,242,255,0.10);border:1px solid rgba(56,242,255,0.38);border-radius:8px;padding:9px 12px;margin:8px 0 12px;font-size:12.5px;line-height:1.5;color:#e2e8f0;"><b>What To Do:</b> Explore 18 mega-islands in your Fast-Running Mech (<b>E</b>), load your Mech onto your Armored Carrier Boat to cross the Rust-Sea, salvage floating hulks, activate 8 Signal Relays (<b>M</b>), and defeat all 4 Boss Titans! Press <b>I</b> anytime to toggle Instructions.</div>
       <ul style="font-size:13px; line-height:1.68; padding-left:18px; margin:0;">
         <li><b>18 Bigger Desolate Mega-Islands + Rust-Sea (24,000 × 24,000):</b> Sail across oil-slick sea channels between 18 giant wasteland islands, salvage 26 Floating Sea Hulks, dock at 5 Repair-Bot Barges, and sprint across cracked island roads!</li>
         <li><b>Fast-Running Bipedal Mech (E) + Bring It ON Your Carrier Boat:</b> Hop into your fast articulated <b>Vanguard Runner Mech</b> (430+ sprint speed, 360° swiveling torso, twin autocannons, 4× Rockets <b>Q</b>, Jet-Sprint <b>Space</b>). Walk up to your <b>Armored Mech-Carrier Boat</b> and press <b>E</b> to lock your Mech right onto the open Mech-Bay Deck! Sail to any mega-island and press <b>E</b> near shore to drop the ramp and deploy straight into battle in your Mech!</li>
@@ -497,5 +500,8 @@
   <script src="./renderer.js"></script>
   <script src="./game.js"></script>
   <script src="../bigham-intro.js"></script>
+
+  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "buttons": [{"label": "\ud83e\udd16 RIDE", "key": "e", "style": "accent"}, {"label": "\u26a1 EMP", "key": "q", "style": "primary"}, {"label": "\ud83d\udca8 BOOST", "key": " "}], "leftButtons": [{"label": "\ud83d\uddfa MAP", "key": "m", "style": "mini"}, {"label": "\u2699 SHOP", "key": "b", "style": "mini"}]};</script>
+  <script src="../bigham-mobile.js"></script>
 </body>
 </html>
