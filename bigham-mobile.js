@@ -44,33 +44,33 @@
         display: none !important;
       }
       @media (max-width: 900px) {
-        body.phone-mode #leftHud,
-        body.phone-mode .left-hud,
-        body.phone-mode .minimap-wrap {
+        body.phone-mode:not(.bm-desktop-layout) #leftHud,
+        body.phone-mode:not(.bm-desktop-layout) .left-hud,
+        body.phone-mode:not(.bm-desktop-layout) .minimap-wrap {
           transform: scale(0.76);
           transform-origin: top left;
         }
-        body.phone-mode .minimap-wrap {
+        body.phone-mode:not(.bm-desktop-layout) .minimap-wrap {
           transform-origin: top right;
         }
-        body.phone-mode .hangar-stage-wrap {
+        body.phone-mode:not(.bm-desktop-layout) .hangar-stage-wrap {
           height: 155px !important;
         }
-        body.phone-mode .mode-grid {
+        body.phone-mode:not(.bm-desktop-layout) .mode-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         }
-        body.phone-mode .mode-card.span-6,
-        body.phone-mode .mode-card.span-4,
-        body.phone-mode .mode-card.span-3,
-        body.phone-mode .mode-card.span-12 {
+        body.phone-mode:not(.bm-desktop-layout) .mode-card.span-6,
+        body.phone-mode:not(.bm-desktop-layout) .mode-card.span-4,
+        body.phone-mode:not(.bm-desktop-layout) .mode-card.span-3,
+        body.phone-mode:not(.bm-desktop-layout) .mode-card.span-12 {
           grid-column: span 2 !important;
         }
-        body.phone-mode .brawl-topbar {
+        body.phone-mode:not(.bm-desktop-layout) .brawl-topbar {
           flex-wrap: wrap !important;
           gap: 8px !important;
         }
-        body.phone-mode .shop-grid,
-        body.phone-mode .micro-grid {
+        body.phone-mode:not(.bm-desktop-layout) .shop-grid,
+        body.phone-mode:not(.bm-desktop-layout) .micro-grid {
           grid-template-columns: 1fr !important;
         }
       }
@@ -254,7 +254,9 @@
     injectStyles();
 
     const isLikelyPhone = () =>
-      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 900)
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+        && (Math.min(window.innerWidth, window.innerHeight) <= 900
+          || Math.min(screen.width || 9999, screen.height || 9999) <= 1024))
       || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
     let phoneMode = false;
@@ -291,10 +293,14 @@
     // Sync Phone Mode Toggle Buttons
     function updateToggleButtons() {
       document.body.classList.toggle('phone-mode', phoneMode);
+      document.body.classList.toggle('bm-desktop-layout', !!(phoneMode && cfg.desktopViewportWidth));
       document.querySelectorAll('[data-phone-toggle]').forEach((btn) => {
         btn.classList.toggle('phone-active', phoneMode);
         btn.textContent = phoneMode ? '📱 Phone: On' : '📱 Phone';
       });
+      if (typeof cfg.onPhoneModeChange === 'function') {
+        try { cfg.onPhoneModeChange(phoneMode); } catch (_) {}
+      }
       syncOverlayVisibility();
     }
 

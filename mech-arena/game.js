@@ -1250,10 +1250,14 @@
       });
       bind('postHangarBtn', () => this.showHangarScreen(true));
 
-      window.addEventListener('resize', () => {
+      const handleResize = () => {
         this.resize();
         if (this.screen === 'hangar') this.resizeHangarCanvas();
-      });
+      };
+      window.addEventListener('resize', handleResize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleResize);
+      }
       document.addEventListener('fullscreenchange', () => {
         this.updateFullscreenBtns();
         this.resize();
@@ -1347,9 +1351,12 @@
 
     resize() {
       const maxDpr = this.gfxMode === 'ultra' ? 2 : this.gfxMode === 'balanced' ? 1.5 : 1;
-      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-      this.viewW = window.innerWidth;
-      this.viewH = window.innerHeight;
+      const rect = this.canvas ? this.canvas.getBoundingClientRect() : null;
+      this.viewW = rect && rect.width > 0 ? Math.round(rect.width) : window.innerWidth;
+      this.viewH = rect && rect.height > 0 ? Math.round(rect.height) : window.innerHeight;
+      const rawDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const pixelCapDpr = Math.sqrt(4200000 / Math.max(1, this.viewW * this.viewH));
+      const dpr = Math.min(rawDpr, pixelCapDpr);
       this.canvas.width = Math.max(1, Math.floor(this.viewW * dpr));
       this.canvas.height = Math.max(1, Math.floor(this.viewH * dpr));
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

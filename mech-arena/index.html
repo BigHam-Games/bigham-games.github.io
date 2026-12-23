@@ -2,7 +2,121 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>
+    (function () {
+      var DESKTOP_W = 1440;
+      var STORAGE_KEY = 'bigham_phone_mode_v1';
+      var meta = document.getElementById('viewportMeta');
+
+      function isMobileDevice() {
+        var ua = navigator.userAgent || '';
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        var minScr = Math.min(screen.width || 9999, screen.height || 9999);
+        return !!(coarse && minScr <= 1024);
+      }
+
+      function isLandscape() {
+        if (screen.orientation && screen.orientation.type) {
+          return /^landscape/i.test(screen.orientation.type);
+        }
+        if (typeof window.orientation === 'number') {
+          return Math.abs(window.orientation) === 90;
+        }
+        return !!(window.matchMedia && window.matchMedia('(orientation: landscape)').matches);
+      }
+
+      function getDeviceCssWidth() {
+        if (window.visualViewport && window.visualViewport.width > 0 && window.visualViewport.scale > 0) {
+          var vvW = Math.round(window.visualViewport.width * window.visualViewport.scale);
+          if (vvW >= 240 && vvW <= 1600) return vvW;
+        }
+        var sw = screen.width || 390;
+        var sh = screen.height || 844;
+        return isLandscape() ? Math.max(sw, sh) : Math.min(sw, sh);
+      }
+
+      var mobile = isMobileDevice();
+      var currentPhoneOn = false;
+
+      function setDesktopViewport(forceScale) {
+        if (!meta || !mobile) return;
+        if (forceScale) {
+          var availW = getDeviceCssWidth();
+          var s = Math.max(0.2, Math.min(1, availW / DESKTOP_W));
+          var sStr = s.toFixed(4);
+          meta.setAttribute(
+            'content',
+            'width=' + DESKTOP_W + ', initial-scale=' + sStr + ', minimum-scale=' + sStr + ', maximum-scale=' + sStr + ', user-scalable=no, viewport-fit=cover'
+          );
+        } else {
+          meta.setAttribute('content', 'width=' + DESKTOP_W + ', user-scalable=no, viewport-fit=cover');
+        }
+      }
+
+      function ensureFitted() {
+        if (!currentPhoneOn || !mobile) return;
+        if (window.visualViewport && Math.abs(window.visualViewport.width - DESKTOP_W) > 24) {
+          setDesktopViewport(true);
+        }
+        try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+      }
+
+      function applyPhoneViewport(phoneOn, isInitial) {
+        var nextOn = !!phoneOn;
+        var changed = nextOn !== currentPhoneOn;
+        currentPhoneOn = nextOn;
+        if (!meta || !mobile) return;
+        if (currentPhoneOn) {
+          if (isInitial) {
+            setDesktopViewport(false);
+          } else if (changed) {
+            setDesktopViewport(true);
+            setTimeout(ensureFitted, 80);
+            setTimeout(ensureFitted, 260);
+          } else {
+            ensureFitted();
+          }
+        } else if (changed || !isInitial) {
+          meta.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+          setTimeout(function () {
+            try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+          }, 80);
+        }
+      }
+
+      var saved = null;
+      try { saved = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+      var initOn = saved === '1' || (saved !== '0' && mobile);
+      if (mobile && initOn) {
+        applyPhoneViewport(true, true);
+      }
+
+      window.addEventListener('load', function () {
+        if (currentPhoneOn && mobile) {
+          setTimeout(ensureFitted, 60);
+        }
+      });
+
+      function onOrientChange() {
+        if (!currentPhoneOn || !mobile) return;
+        setDesktopViewport(false);
+        setTimeout(ensureFitted, 100);
+        setTimeout(ensureFitted, 320);
+      }
+      window.addEventListener('orientationchange', onOrientChange);
+      if (screen.orientation && screen.orientation.addEventListener) {
+        screen.orientation.addEventListener('change', onOrientChange);
+      }
+
+      window.__MECH_DOMINION_VIEWPORT__ = {
+        desktopWidth: DESKTOP_W,
+        isMobile: mobile,
+        apply: function (phoneOn) { applyPhoneViewport(phoneOn, false); }
+      };
+    })();
+  </script>
   <title>Iron Clash: Mech Dominion — 44 Mechs, 44 Weapons &amp; Full-Screen Hangar — BigHam Games</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
@@ -15,6 +129,8 @@
       background: #09111c;
       color: #f1f5f9;
       font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     /* Crisp opaque panels (zero blur filters so Linux Firefox stays cool!) */
@@ -93,7 +209,7 @@
       justify-content: space-between;
       flex-wrap: nowrap;
       gap: 6px;
-      padding: 6px 10px;
+      padding: 6px max(10px, env(safe-area-inset-right, 10px)) 6px max(10px, env(safe-area-inset-left, 10px));
       background: #151e2c;
       border-bottom: 1.5px solid rgba(148, 163, 184, 0.24);
       white-space: nowrap;
@@ -470,8 +586,8 @@
     }
     #gameCanvas {
       display: block;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       cursor: crosshair;
     }
     #arenaTopStack {
@@ -753,11 +869,14 @@
       gap: 13px;
     }
     @media (max-width: 980px) {
-      .mode-grid { grid-template-columns: repeat(2, 1fr); }
-      .mode-card.span-6, .mode-card.span-4, .mode-card.span-3, .mode-card.span-12 { grid-column: span 1 !important; }
+      body:not(.phone-mode) .mode-grid { grid-template-columns: repeat(2, 1fr); }
+      body:not(.phone-mode) .mode-card.span-6,
+      body:not(.phone-mode) .mode-card.span-4,
+      body:not(.phone-mode) .mode-card.span-3,
+      body:not(.phone-mode) .mode-card.span-12 { grid-column: span 1 !important; }
     }
     @media (max-width: 640px) {
-      .mode-grid { grid-template-columns: 1fr; }
+      body:not(.phone-mode) .mode-grid { grid-template-columns: 1fr; }
     }
     .mode-card {
       position: relative;
@@ -1454,7 +1573,7 @@
   <script src="./game.js"></script>
   <script src="../bigham-intro.js"></script>
 
-  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "buttons": [{"label": "\u26a1 ABILITY", "key": " ", "style": "primary"}, {"label": "\ud83d\udd04 RLD", "key": "r", "style": "accent"}], "leftButtons": [{"label": "B1", "key": "1", "style": "mini"}, {"label": "B2", "key": "2", "style": "mini"}, {"label": "B3", "key": "3", "style": "mini"}, {"label": "\ud83c\udfe0", "key": "h", "style": "mini"}]};</script>
+  <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "desktopViewportWidth": 1440, "onPhoneModeChange": function (on) { if (window.__MECH_DOMINION_VIEWPORT__) window.__MECH_DOMINION_VIEWPORT__.apply(on); }, "buttons": [{"label": "\u26a1 ABILITY", "key": " ", "style": "primary"}, {"label": "\ud83d\udd04 RLD", "key": "r", "style": "accent"}], "leftButtons": [{"label": "B1", "key": "1", "style": "mini"}, {"label": "B2", "key": "2", "style": "mini"}, {"label": "B3", "key": "3", "style": "mini"}, {"label": "\ud83c\udfe0", "key": "h", "style": "mini"}]};</script>
   <script src="../bigham-mobile.js"></script>
 </body>
 </html>
