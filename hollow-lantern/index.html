@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A VACANT LANTERN</title>
+<style>
+:root{color-scheme:dark;--ink:#f0dfbc;--muted:#c2b49a;--line:#463e31;--gold:#ffc278;--panel:#201b18}
+*{box-sizing:border-box}body{margin:0;background:#151311;color:var(--ink);font:15px system-ui,sans-serif}main{width:min(100%,1240px);margin-inline:auto;padding:12px;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}header{display:flex;justify-content:space-between;align-items:center;gap:10px}.header-actions{display:grid;justify-items:end;gap:4px;text-align:right}.header-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.header-buttons button{padding:6px 8px}.header-actions small[data-state="saved"]{color:#c2db9b}.header-actions small[data-state="error"]{color:#ffa19b}h1,h2,p{margin:0}h1{font:clamp(30px,5vw,49px) Georgia,serif;letter-spacing:-.04em;color:var(--gold)}h2{font:21px Georgia,serif;color:var(--gold);margin-bottom:9px}header p,.hint,small{color:var(--muted)}button{font:inherit;color:var(--ink);background:#392e25;border:1px solid #72533a;border-radius:7px;padding:8px 11px;cursor:pointer}button:hover:not(:disabled){background:#523929}button:disabled{opacity:.49;cursor:default}button:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,21vw,224px);gap:10px;min-height:0}.field,.card{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.field{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}canvas{width:100%;display:block;aspect-ratio:4/3;image-rendering:pixelated;cursor:crosshair;touch-action:none;background:#191513}.hud{display:flex;flex-wrap:wrap;gap:8px 16px;padding:10px 13px;border-bottom:1px solid var(--line);align-items:center}#health{color:#ffa19b;font-weight:700}#tool{color:#f6ce95}.hint{padding:10px 13px;border-top:1px solid var(--line);line-height:1.5}kbd{color:var(--ink);font:12px monospace;background:#332923;border:1px solid #594738;border-radius:4px;padding:1px 4px}aside{display:grid;align-content:start;gap:7px;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}.card{padding:13px}#objective,#message{line-height:1.45}#message{min-height:3em;color:#f2ce9b}footer{line-height:1.2}dialog{border:1px solid var(--line);border-radius:12px;background:#251c17;color:var(--ink);max-width:370px;max-height:calc(100dvh - 24px);overflow:auto;padding:20px}dialog::backdrop{background:#000a}dialog p{margin:10px 0 15px}
+
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.world-viewport{position:relative;display:grid;place-items:center;min-width:0;min-height:0;container-type:size;overflow:hidden;background:#191513}
+#world{width:min(100cqw,calc(100cqh * 4 / 3));height:auto}
+:root:fullscreen{background:#151311}
+:root:fullscreen .layout .card{padding:9px}
+:root:fullscreen aside h2{font-size:18px;margin-bottom:5px}
+:root:fullscreen #objective,:root:fullscreen #message{font-size:13px;line-height:1.35}
+:root:fullscreen .notes-card{order:-1}
+@media(max-width:699px){
+  main{padding:8px;gap:5px}
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(85px,22dvh,145px);gap:5px}
+  aside{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:4px}
+  aside .card{padding:6px}
+  aside h2{font-size:15px;margin-bottom:4px}
+  #objective,#message{font-size:11px;line-height:1.25}
+  .hud,.hint{padding:5px 8px;font-size:11px}
+  header h1{font-size:clamp(24px,5vw,35px)}
+  header p{display:none}
+}
+@media(max-height:570px){
+  main{padding-block:5px;gap:4px}
+  header h1{font-size:26px}
+  header p,footer{display:none}
+  .hud,.hint{padding-block:4px}
+}
+.hotbar{position:relative;z-index:1;background:#211b17;border-top:1px solid #72533a;box-shadow:0 -6px 20px #0005;padding:8px 12px max(8px,env(safe-area-inset-bottom))}
+.hotbar-inner{max-width:780px;margin:auto;display:grid;gap:6px}
+.hotbar-detail{color:var(--muted);font-size:12px;line-height:1.3}
+.hotbar-slots button[data-inspected="true"]{border-color:var(--gold)}
+.hotbar-slots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.hotbar-slots button{display:grid;grid-template-rows:auto 1fr;align-items:center;justify-items:center;gap:2px;min-width:0;min-height:58px;padding:4px 3px;position:relative;text-align:center;font-size:11px;line-height:1.15}
+.hotbar-slots span{overflow-wrap:anywhere}
+.hotbar-slots kbd{position:absolute;left:3px;top:3px;font-size:10px}
+.item-icon{width:26px;height:24px;aspect-ratio:auto;cursor:inherit;background:transparent;pointer-events:none;filter:drop-shadow(0 1px 1px #0c0a0b)}
+.material-stock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.material-stock span{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:2px 4px;font-size:10px;text-align:center;background:#312934;border-radius:4px;padding:3px 2px;color:var(--muted);min-width:0}
+.material-stock .item-icon{width:15px;height:14px}
+.material-stock b{font-variant-numeric:tabular-nums;color:var(--gold)}
+.material-stock small{grid-column:1/-1;font-size:inherit}
+.hotbar-slots button[aria-pressed="true"]{background:#493424;border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+.hotbar-slots b{color:var(--gold)}
+.hint button{padding:2px 5px;font-size:11px}
+#recipe-select{font:inherit;background:#342723;color:var(--ink);border:1px solid #8a684e;border-radius:5px;padding:4px}
+@media(max-width:620px){.hotbar-slots{grid-template-columns:repeat(5,minmax(0,1fr))}.hotbar{padding-inline:6px}}
+
+#home{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:clamp(18px,5vw,56px);border:0;border-radius:0}
+#home::backdrop{background:#3e2a30}
+.home-content{width:min(100%,940px);min-height:100%;margin-inline:auto;display:flex;flex-direction:column;justify-content:center}
+#home-title{font:min(78px,calc((100cqw - var(--emblem-width) - var(--hero-gap)) / 10.75))/.95 Georgia,serif;letter-spacing:-.055em;margin-bottom:8px;white-space:nowrap}
+.home-actions{display:flex;flex-wrap:wrap;gap:8px;margin:17px 0 15px}
+.home-actions button{padding:9px 14px}
+.home-actions [aria-expanded="true"],.home-primary{background:#61452e;border-color:#c88d59}
+.home-view[hidden]{display:none}
+.home-view{border:1px solid #684d3d;border-radius:12px;background:#211b1ce0;padding:clamp(12px,3vw,24px)}
+.home-view h2{font-size:clamp(22px,4vw,31px);margin-bottom:14px}
+.customize-layout{display:grid;grid-template-columns:minmax(100px,clamp(112px,23vw,224px)) 1fr;gap:clamp(10px,3vw,28px);align-items:center}
+.preview-panel{display:grid;gap:7px}
+#preview-direction{width:100%;padding:5px;font-size:12px}
+#character-preview{width:100%;height:auto;aspect-ratio:1;cursor:default;border:1px solid #73533e;border-radius:8px;background:radial-gradient(#483333,#241c1b 72%)}
+.home-fields{display:grid;gap:10px}
+.home-fields label{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.stage-progress-summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;color:var(--muted)}
+.stage-progress-summary strong{color:var(--gold)}
+.stage-progress-list{--stage-gap:14px;display:grid;grid-template-columns:repeat(var(--stage-count,10),minmax(0,1fr));gap:var(--stage-gap);margin:14px 0 0;padding:0;list-style:none}
+.stage-progress-list li{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;min-height:82px;padding:8px 5px;border:1px solid #81624e;border-radius:8px;text-align:center;color:var(--muted)}
+.stage-progress-list li+li::before{content:"";position:absolute;inset-inline-end:100%;top:50%;width:calc(var(--stage-gap) + 2px);height:2px;background:#81624e}
+.stage-progress-list li[data-cleared="true"]{background:#425444;border-color:#abc685;color:#e4f2d4}
+.stage-progress-list li[data-cleared="true"]+li[data-cleared="true"]::before{background:#abc685}
+.stage-number{font:23px/1 Georgia,serif;color:var(--gold)}
+.stage-name{font-size:12px;line-height:1.2}
+@media(max-width:895px){
+  .stage-progress-list{--stage-gap:7px;grid-template-columns:minmax(0,1fr)}
+  .stage-progress-list li{grid-template-columns:28px minmax(0,1fr);justify-items:start;align-items:center;min-height:37px;padding:5px 9px;text-align:left}
+  .stage-progress-list li+li::before{inset-inline-start:50%;inset-inline-end:auto;top:auto;bottom:100%;width:2px;height:calc(var(--stage-gap) + 2px)}
+}
+.settings-groups{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);gap:12px}
+.settings-group{display:grid;align-content:start;gap:11px;min-width:0;margin:0;padding:12px;border:1px solid #684d3d;border-radius:8px}
+.settings-group legend{padding:0 5px;color:var(--gold);font-weight:600}
+.settings-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.settings-tabs [aria-selected="true"]{background:#654532;border-color:#c88d59}
+.cutscene-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;list-style:none}
+.cutscene-list button{display:flex;align-items:center;gap:10px;width:100%;height:100%;padding:6px 8px;text-align:left}
+.cutscene-list .cutscene-thumb{flex:none;width:64px;aspect-ratio:2;background-image:url("story/cinematic-wide.png");background-size:200% 500%;image-rendering:pixelated;border:1px solid #816052;border-radius:4px}
+.cutscene-list strong,.cutscene-list small{display:block}
+.cutscene-list small{margin-bottom:2px}
+@media(max-width:650px){.settings-groups{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.cutscene-list{grid-template-columns:minmax(0,1fr)}}
+.pause-banner{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:7px;background:#151219a3;text-align:center}
+.pause-banner[hidden]{display:none}
+.pause-banner strong{font:clamp(32px,7vw,58px) Georgia,serif;color:var(--gold)}
+.settings-range{display:flex;align-items:center;gap:8px}
+.settings-range input{accent-color:var(--gold);width:clamp(96px,27vw,170px)}
+.settings-range output{min-width:3.8em;text-align:right;color:var(--gold);font-variant-numeric:tabular-nums}
+.home-fields select{font:inherit;color:var(--ink);background:#342723;border:1px solid #8a684e;border-radius:6px;padding:6px}
+#home-status{display:block;min-height:1.4em}
+.recipe-popup{position:fixed;left:50%;bottom:calc(var(--hotbar-height,120px) + 8px);transform:translateX(-50%);z-index:3;width:min(370px,calc(100vw - 20px));padding:11px 14px;border:1px solid #ad8053;border-radius:8px;background:#2a201b;box-shadow:0 8px 22px #0009;font-size:13px}
+.recipe-popup h2{margin-bottom:4px}
+.recipe-popup p{margin:3px 0;line-height:1.35}
+.recipe-restriction,#recipe-status{color:var(--muted)}
+.recipe-popup-actions{display:flex;gap:6px;margin-top:8px}
+.recipe-popup-actions button{padding:5px 9px;font-size:12px}
+.upgrade-notification{position:fixed;top:clamp(58px,13vh,135px);left:50%;transform:translateX(-50%);z-index:3;width:max-content;max-width:min(400px,calc(100% - 28px));pointer-events:none;padding:10px 16px;border:1px solid #d39c61;border-radius:8px;background:#2a201bee;box-shadow:0 8px 24px #0009;text-align:center}
+.upgrade-notification strong{display:block;color:var(--gold);margin:2px 0 3px;font-size:17px}
+
+body,:root:fullscreen{background:#19141a}
+main>header{border-bottom:1px solid #634838;padding-bottom:8px}
+main>header h1,#home-title{text-shadow:0 2px #472e2a,0 0 25px #ca7f4040}
+.field,.card{border-color:#62483e;box-shadow:inset 0 1px #9d70552e}
+.card{background:linear-gradient(140deg,#2b2328,#211b21 75%)}
+.card h2{color:#edbd87}
+.hud{background:linear-gradient(90deg,#37252a,#241c23);font-variant-numeric:tabular-nums}
+#dash-status{color:#9ac9bc}
+.hint{background:#231b22}
+.hotbar{background:linear-gradient(#35252b,#241b22);border-top-color:#936649}
+.hotbar-slots button{background:linear-gradient(#45303a,#2c222b);border-color:#715147;box-shadow:inset 0 1px #a67c5c2c}
+.hotbar-slots button[aria-pressed="true"]{background:linear-gradient(#64432f,#3b2928);border-color:#efbe79;box-shadow:inset 0 -2px #efbe79,0 0 10px #e3a66528}
+.material-stock span{background:#1b171e;border:1px solid #7b5b453b}
+#home{background:radial-gradient(ellipse at 26% 31%,#98603a87,transparent 82%),radial-gradient(ellipse at 90% 54%,#68476a66,transparent 75%),linear-gradient(138deg,#654433,#4e3433 58%,#3e2a30)}
+#home::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 95vw 105vh at max(15%,calc(50% - 390px)) 31%,#ffbb69a0 0%,#c47b4a69 26%,#9b4a3b3b 53%,transparent 90%);opacity:.76;transform-origin:24% 31%}
+.home-content{position:relative;z-index:1}
+#home[open]:not([data-reduced-motion="true"])::before{animation:home-light-spread 2.6s ease-in-out infinite}
+@keyframes home-light-spread{
+  0%,100%{opacity:.54;transform:scale(1)}
+  50%{opacity:.94;transform:scale(1.14)}
+}
+.home-hero{--emblem-width:min(16cqw,158px);--hero-gap:clamp(8px,3cqw,30px);display:flex;align-items:center;gap:var(--hero-gap);container-type:inline-size}
+.title-emblem-wrap{position:relative;isolation:isolate;flex:none;width:var(--emblem-width)}
+.title-emblem-wrap::before{content:"";position:absolute;inset:-32%;z-index:-1;background:radial-gradient(ellipse,#ffd789bb 0%,#fca95d83 29%,#dc70304d 46%,transparent 69%);opacity:.78;pointer-events:none}
+.title-emblem{display:block;width:100%;height:auto;image-rendering:pixelated;filter:brightness(1.25) drop-shadow(0 4px 18px #f8a35b99)}
+#home[open]:not([data-reduced-motion="true"]) .title-emblem{animation:title-lantern-pulse 2.6s ease-in-out infinite}
+#home[open]:not([data-reduced-motion="true"]) .title-emblem-wrap::before{animation:title-lantern-halo 2.6s ease-in-out infinite}
+@keyframes title-lantern-pulse{
+  0%,100%{transform:scale(.97);filter:brightness(1.18) drop-shadow(0 4px 14px #efa05f7d)}
+  50%{transform:scale(1.07);filter:brightness(1.48) drop-shadow(0 2px 32px #ffc684da)}
+}
+@keyframes title-lantern-halo{
+  0%,100%{opacity:.55;transform:scale(.86)}
+  50%{opacity:1;transform:scale(1.15)}
+}
+.home-view{background:linear-gradient(140deg,#352630ed,#201a25ed);box-shadow:inset 0 1px #a1775740,0 14px 40px #100c16a0}
+.home-primary{background:linear-gradient(#98623c,#71472f);border-color:#e8a861}
+#stage-story{width:min(760px,calc(100% - 24px));max-width:none;padding:0;background:#211822;border:1px solid #745662;box-shadow:0 20px 90px #09070ce0}
+#stage-story::backdrop{background:#140e19f2}
+#story-picture{width:100%;height:auto;aspect-ratio:2;cursor:default;background:#221829;border-bottom:1px solid #684953}
+.story-copy{padding:clamp(12px,3vw,25px)}
+#story-stage{display:block;margin-bottom:4px;color:var(--story-accent,var(--gold))}
+#story-title{font-size:clamp(25px,5vw,42px);color:var(--story-accent,var(--gold));margin:0}
+#story-caption{font-size:clamp(14px,2.4vw,19px);line-height:1.5;margin:8px 0 12px;min-height:3em;color:#f2e3cd}
+.story-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#village-dialog{width:min(480px,calc(100% - 24px));max-width:none;border-color:#92694f;background:linear-gradient(145deg,#3a2a2d,#241c24);box-shadow:0 20px 65px #130e17a0}
+#village-dialog header{align-items:flex-start;border-bottom:1px solid #745443;padding-bottom:12px}
+#village-dialog h2{font-size:30px;margin:0 0 3px}
+#village-dialog p{line-height:1.5}
+#village-wallet{color:var(--gold)}
+#village-wallet:empty,#village-status:empty,#village-offers:empty{display:none}
+#village-offers{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+#village-offers li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#30262b;border:1px solid #674d43;border-radius:7px;padding:8px 10px}
+#village-offers small{display:block;margin-top:4px}
+#village-offers button{flex:none}
+#village-status{color:#e6c895;margin:10px 0 0}
+@media(max-height:550px){.home-hero{--emblem-width:min(16cqw,68px)}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>A VACANT LANTERN</h1><p>A mining and survival game beneath the hills</p></div><div class="header-actions"><div class="header-buttons"><button id="fullscreen" type="button" aria-keyshortcuts="F"><span>Full screen</span> <kbd>F</kbd></button><button id="reset" type="button">New expedition</button><button id="open-home" type="button">Home</button><button id="pause-game" type="button" aria-keyshortcuts="P">Pause</button><button id="save" aria-describedby="save-status">Save game</button></div><small id="save-status">Waiting for first save…</small></div></header>
+<div class="layout">
+<section class="field" aria-label="Game">
+<div class="hud"><span id="health"></span><span id="tool"></span><span id="depth"></span><span id="dash-status" aria-label="Dash cooldown">Dash ready</span></div>
+<div class="world-viewport"><canvas id="world" width="768" height="576" tabindex="0" aria-label="Cave map. Use the arrow keys to move, Space to act in the direction you face. Number keys 1 through 9 use the hotbar. Press R for recipes or P to pause."></canvas><div id="pause-banner" class="pause-banner" role="status" hidden><strong>Paused</strong><span>Press P or choose Resume game.</span></div></div>
+<p class="hint"><kbd>↑↓←→</kbd> Move · <kbd>Click</kbd> Aim and use · <kbd>Space</kbd> Use facing direction<br><kbd>E</kbd> Interact · <kbd>Shift</kbd> Dash attack · <button id="open-recipes" type="button" aria-keyshortcuts="R"><kbd>R</kbd> Recipes</button></p>
+</section>
+<aside>
+<section class="card objective-card"><h2>Expedition</h2><p id="objective"></p></section>
+<section class="card materials-card"><h2>Materials</h2><div class="material-stock">
+<span><canvas class="item-icon" id="material-icon-stone" width="15" height="14" aria-hidden="true"></canvas><b id="stone-count">0</b><small>Stone</small></span>
+<span><canvas class="item-icon" id="material-icon-fiber" width="15" height="14" aria-hidden="true"></canvas><b id="fiber-count">0</b><small>Fiber</small></span>
+<span><canvas class="item-icon" id="material-icon-copper" width="15" height="14" aria-hidden="true"></canvas><b id="copper-count">0</b><small>Copper</small></span>
+<span><canvas class="item-icon" id="material-icon-iron" width="15" height="14" aria-hidden="true"></canvas><b id="iron-count">0</b><small>Iron</small></span>
+<span><canvas class="item-icon" id="material-icon-silver" width="15" height="14" aria-hidden="true"></canvas><b id="silver-count">0</b><small>Silver</small></span>
+<span><canvas class="item-icon" id="material-icon-moonstone" width="15" height="14" aria-hidden="true"></canvas><b id="moonstone-count">0</b><small>Moonstone</small></span>
+<span><canvas class="item-icon" id="material-icon-gel" width="15" height="14" aria-hidden="true"></canvas><b id="gel-count">0</b><small>Gel</small></span>
+<span><canvas class="item-icon" id="material-icon-gem" width="15" height="14" aria-hidden="true"></canvas><b id="gem-count">0</b><small>Gems</small></span>
+<span><canvas class="item-icon" id="material-icon-shard" width="15" height="14" aria-hidden="true"></canvas><b id="shard-count">0</b><small>Echo shards</small></span>
+</div></section>
+<section class="card notes-card"><h2>Field notes</h2><p id="message" role="status">Follow the wide tunnels to find cave hares and moles. Press E near one to say hello.</p></section>
+</aside>
+</div>
+<footer><small>Progress is stored in this browser.</small></footer>
+<dialog id="home" aria-labelledby="home-title">
+<div class="home-content">
+<div class="home-hero">
+<div class="title-emblem-wrap"><img class="title-emblem" src="a-vacant-lantern-icon.png" width="256" height="256" alt=""></div>
+<h2 id="home-title">A VACANT LANTERN</h2>
+</div>
+<div class="home-actions">
+<button id="play" class="home-primary" type="button">Play</button>
+<button id="resume" type="button">Resume</button>
+<button id="show-customize" type="button" aria-controls="customize" aria-expanded="true">Customize character</button>
+<button id="show-settings" type="button" aria-controls="settings" aria-expanded="false">Settings</button>
+<button id="show-progress" type="button" aria-controls="progress" aria-expanded="false">Progress</button>
+</div>
+<section id="customize" class="home-view" aria-labelledby="customize-title">
+<h2 id="customize-title">Customize character</h2>
+<div class="customize-layout">
+<div class="preview-panel"><canvas id="character-preview" width="58" height="58" role="img" aria-label="Character preview, front view"></canvas><button id="preview-direction" type="button">Show back</button></div>
+<div class="home-fields">
+<label for="coat">Coat <select id="coat"><option value="teal">Deep teal</option><option value="moss">Moss green</option><option value="plum">Plum</option><option value="navy">Night blue</option><option value="rust">Rust red</option><option value="sand">Sand</option></select></label>
+<label for="helmet">Helmet <select id="helmet"><option value="copper">Copper</option><option value="slate">Slate</option><option value="gold">Gold</option><option value="iron">Weathered iron</option><option value="pine">Pine green</option></select></label>
+<label for="skin">Skin tone <select id="skin"><option value="tan">Tan</option><option value="light">Light</option><option value="deep">Deep</option><option value="fair">Fair</option><option value="brown">Brown</option></select></label>
+<label for="scarf">Scarf <select id="scarf"><option value="amber">Amber</option><option value="ivory">Ivory</option><option value="crimson">Crimson</option><option value="violet">Violet</option></select></label>
+<label for="goggles">Goggles <select id="goggles"><option value="smoked">Smoked glass</option><option value="emerald">Emerald</option><option value="ice">Ice blue</option><option value="rose">Rose</option></select></label>
+<label for="backpack">Backpack <select id="backpack"><option value="leather">Brown leather</option><option value="canvas">Sand canvas</option><option value="charcoal">Charcoal</option><option value="wine">Wine leather</option></select></label>
+</div>
+</div>
+</section>
+<section id="settings" class="home-view" aria-labelledby="settings-title" hidden>
+<h2 id="settings-title">Settings</h2>
+<div class="settings-tabs" role="tablist" aria-label="Settings sections">
+<button id="settings-general-tab" type="button" role="tab" aria-selected="true" aria-controls="settings-general">General</button>
+<button id="settings-cutscenes-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-cutscenes" tabindex="-1">Cutscenes</button>
+<button id="settings-creative-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-creative" tabindex="-1">Creative Mode</button>
+</div>
+<div id="settings-general" role="tabpanel" aria-labelledby="settings-general-tab">
+<div class="settings-groups home-fields">
+<fieldset class="settings-group"><legend>Audio</legend>
+<label for="music-theme">Soundtrack <select id="music-theme"><option value="reel">Lantern Reel</option><option value="mosswood">Mosswood Lullaby</option><option value="pilgrim">The Pilgrim’s Road</option><option value="moonlit">Moonlit Ruins</option></select></label>
+<label for="music-volume">Music volume <span class="settings-range"><input type="range" id="music-volume" min="0" max="100" value="35"><output id="music-volume-value" for="music-volume">35%</output></span></label>
+<label for="effects-volume">Sound effects volume <span class="settings-range"><input type="range" id="effects-volume" min="0" max="100" value="55"><output id="effects-volume-value" for="effects-volume">55%</output></span></label>
+</fieldset>
+<fieldset class="settings-group"><legend>Display &amp; motion</legend>
+<label for="brightness">Cave brightness <select id="brightness"><option value="default">Default</option><option value="brighter">Brighter</option><option value="brightest">Brightest</option></select></label>
+<label for="frame-rate">Frame-rate limit <span class="settings-range"><input type="range" id="frame-rate" min="20" max="60" step="5" value="60"><output id="frame-rate-value" for="frame-rate">60 FPS</output></span></label>
+<label for="reduced-motion">Reduce sprite motion <input type="checkbox" id="reduced-motion"></label>
+</fieldset>
+</div>
+</div>
+<div id="settings-cutscenes" role="tabpanel" aria-labelledby="settings-cutscenes-tab" hidden>
+<ol id="cutscene-list" class="cutscene-list"></ol>
+</div>
+<div id="settings-creative" role="tabpanel" aria-labelledby="settings-creative-tab" hidden>
+<div class="settings-groups home-fields">
+<fieldset class="settings-group"><legend>Creative Mode</legend>
+<label for="creative-enabled">Enable Creative Mode <input type="checkbox" id="creative-enabled"></label>
+<p>Craft any recipe for free and travel to any stage. Creative actions use your current expedition.</p>
+</fieldset>
+<fieldset class="settings-group" id="creative-actions" disabled><legend>Craft and travel</legend>
+<label for="creative-recipe">Recipe <select id="creative-recipe"></select></label>
+<button id="creative-craft" type="button">Craft for free</button>
+<label for="creative-stage">Destination <select id="creative-stage"></select></label>
+<button id="creative-travel" type="button">Go to stage</button>
+</fieldset>
+</div>
+</div>
+</section>
+<section id="progress" class="home-view" aria-labelledby="progress-title" hidden>
+<h2 id="progress-title">Expedition progress</h2>
+<p class="stage-progress-summary"><strong id="stages-cleared"></strong><span id="stages-remaining"></span></p>
+<ol id="stage-progress-list" class="stage-progress-list"></ol>
+</section>
+<p><small id="home-status" role="status"></small></p>
+</div>
+</dialog>
+<dialog id="confirm"><h2>Start a new expedition?</h2><p>This replaces your saved cave and inventory.</p><form method="dialog"><button value="cancel">Keep playing</button> <button value="reset">Start over</button></form></dialog>
+</main>
+<section class="hotbar" aria-label="Items and hotkeys">
+<div class="hotbar-inner">
+<p id="hotbar-detail" class="hotbar-detail" role="status">Use 1–4 or G for gear and healing, or 5–9 to inspect materials.</p>
+<div class="hotbar-slots">
+<button id="slot-1" type="button" aria-keyshortcuts="1" aria-pressed="true"><kbd>1</kbd><canvas class="item-icon" id="item-icon-1" width="26" height="24" aria-hidden="true"></canvas><span>Flint pickaxe</span></button>
+<button id="slot-2" type="button" aria-keyshortcuts="2" aria-pressed="false"><kbd>2</kbd><canvas class="item-icon" id="item-icon-2" width="26" height="24" aria-hidden="true"></canvas><span>Unarmed</span></button>
+<button id="slot-3" type="button" aria-keyshortcuts="3" aria-pressed="false"><kbd>3</kbd><canvas class="item-icon" id="item-icon-3" width="26" height="24" aria-hidden="true"></canvas><span>Lantern <b id="lamp-count">0</b></span></button>
+<button id="slot-4" type="button" aria-keyshortcuts="4 H"><kbd>4</kbd><canvas class="item-icon" id="item-icon-4" width="26" height="24" aria-hidden="true"></canvas><span>Salve <b id="salve-count">0</b></span></button>
+<button id="slot-5" type="button" aria-keyshortcuts="5"><kbd>5</kbd><canvas class="item-icon" id="item-icon-5" width="26" height="24" aria-hidden="true"></canvas><span>Stone <b id="hotbar-stone-count">0</b></span></button>
+<button id="slot-6" type="button" aria-keyshortcuts="6"><kbd>6</kbd><canvas class="item-icon" id="item-icon-6" width="26" height="24" aria-hidden="true"></canvas><span>Fiber <b id="hotbar-fiber-count">0</b></span></button>
+<button id="slot-7" type="button" aria-keyshortcuts="7"><kbd>7</kbd><canvas class="item-icon" id="item-icon-7" width="26" height="24" aria-hidden="true"></canvas><span>Copper <b id="hotbar-copper-count">0</b></span></button>
+<button id="slot-8" type="button" aria-keyshortcuts="8"><kbd>8</kbd><canvas class="item-icon" id="item-icon-8" width="26" height="24" aria-hidden="true"></canvas><span>Gel <b id="hotbar-gel-count">0</b></span></button>
+<button id="slot-9" type="button" aria-keyshortcuts="9"><kbd>9</kbd><canvas class="item-icon" id="item-icon-9" width="26" height="24" aria-hidden="true"></canvas><span>Echo shards <b id="hotbar-shard-count">0</b></span></button>
+<button id="slot-10" type="button" aria-keyshortcuts="G"><kbd>G</kbd><canvas class="item-icon" id="item-icon-10" width="26" height="24" aria-hidden="true"></canvas><span>Gem salve <b id="gem-salve-count">0</b></span></button>
+</div>
+</div>
+</section>
+<section id="recipe-popup" class="recipe-popup" aria-labelledby="recipe-title" hidden>
+<h2 id="recipe-title">Recipes</h2>
+<label for="recipe-select">Item <select id="recipe-select"></select></label>
+<p id="recipe-cost"></p>
+<p class="recipe-restriction">Can only craft at camp.</p>
+<p id="recipe-status" role="status"></p>
+<div class="recipe-popup-actions"><button id="craft-recipe" type="button">Craft</button><button id="close-recipe" type="button">Close</button></div>
+</section>
+<dialog id="stage-story" aria-labelledby="story-title">
+<canvas id="story-picture" width="320" height="160" aria-hidden="true"></canvas>
+<div class="story-copy">
+<small id="story-stage"></small>
+<h2 id="story-title"></h2>
+<p id="story-caption" aria-live="polite" aria-atomic="true"></p>
+<div class="story-actions"><button id="story-skip" type="button">Skip scene</button></div>
+</div>
+<audio id="story-voice" preload="none"></audio>
+</dialog>
+<dialog id="village-dialog" aria-labelledby="village-title" aria-describedby="village-greeting">
+<header>
+<div><h2 id="village-title"></h2><small id="village-role"></small></div>
+<form method="dialog"><button id="village-close" type="submit" autofocus>Close</button></form>
+</header>
+<p id="village-greeting"></p>
+<p id="village-wallet"></p>
+<ul id="village-offers"></ul>
+<p id="village-status" role="status"></p>
+</dialog>
+<div id="upgrade-notification" class="upgrade-notification" role="status" aria-atomic="true" hidden>
+<small id="reward-heading">Upgrade acquired</small>
+<strong id="upgrade-name"></strong>
+<small id="upgrade-effect"></small>
+</div>
+<script src="audio.js"></script>
+<script src="lighting.js"></script>
+<script src="story.js"></script>
+<script src="dawn.js"></script>
+<script src="surface.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

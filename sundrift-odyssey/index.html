@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sundrift Odyssey — Giant 24,000×24,000 2D World — BigHam Games</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c2744;
+      color: #f8fafc;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* Clean opaque maritime slate & brass panels (zero blur filters for cool Linux Firefox!) */
+    .panel {
+      background: rgba(11, 24, 42, 0.90);
+      border: 1.5px solid rgba(251, 191, 36, 0.42);
+      border-radius: 11px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48);
+    }
+
+    /* Top Action & Laptop Cooling Bar */
+    #topBar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      z-index: 20;
+      max-width: 96vw;
+    }
+
+    .hub-link {
+      text-decoration: none;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+    .hub-link:hover { background: rgba(251, 191, 36, 0.28); }
+
+    .naut-btn, .naut-select {
+      background: rgba(20, 41, 68, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      color: #f1f5f9;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .naut-btn:hover, .naut-select:hover { border-color: #fbbf24; }
+    .naut-btn.gold {
+      background: linear-gradient(135deg, #b45309, #d97706);
+      border-color: #fde68a;
+      color: #ffffff;
+    }
+    .naut-btn.ocean {
+      background: linear-gradient(135deg, #0369a1, #0891b2);
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+    .naut-btn.danger {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+    .naut-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #fpsVal {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #4ade80;
+      padding: 0 4px;
+    }
+
+    /* Top-Left Captain's Log & Vitals */
+    #leftHud {
+      position: fixed;
+      top: 62px;
+      left: 12px;
+      width: 262px;
+      padding: 11px 13px;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .hud-title {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      color: #fde68a;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    #modePill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(14, 165, 233, 0.22);
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      color: #bae6fd;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .bar-row { margin-bottom: 6px; }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 2px;
+    }
+    .bar-track {
+      height: 8px;
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.14s; }
+    #shipHpBar { background: linear-gradient(90deg, #0284c7, #38f2ff); }
+    #heroHpBar { background: linear-gradient(90deg, #16a34a, #4ade80); }
+
+    .res-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .res-gold { color: #fde047; }
+    .res-wood { color: #fdba74; }
+    .res-stone { color: #cbd5e1; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 7px;
+      font-size: 11px;
+    }
+    .stat-grid span { display: block; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; }
+    .stat-grid strong { color: #f8fafc; }
+
+    /* Top-Right Local Sea Radar + Live Wind Compass */
+    #radarBox {
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      padding: 8px;
+      z-index: 15;
+      text-align: center;
+    }
+    #minimapCanvas {
+      display: block;
+      width: 186px;
+      height: 186px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(251, 191, 36, 0.5);
+    }
+    .wind-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #bae6fd;
+    }
+    #windArrow {
+      display: inline-block;
+      font-size: 15px;
+      color: #fde047;
+      transition: transform 0.2s;
+    }
+
+    /* Colossal Sea Titan Boss Bar */
+    #bossBarWrap {
+      display: none;
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 420px;
+      max-width: 80vw;
+      padding: 8px 14px;
+      z-index: 18;
+      text-align: center;
+    }
+    #bossName {
+      font-size: 13px;
+      font-weight: 900;
+      color: #fda4af;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    #bossHpFill {
+      height: 10px;
+      background: linear-gradient(90deg, #b91c1c, #fb7185);
+      width: 100%;
+    }
+
+    #toastBox {
+      position: fixed;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 24, 42, 0.94);
+      border: 1.5px solid #fbbf24;
+      color: #fef9c3;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 9px;
+      z-index: 26;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      max-width: 82vw;
+      text-align: center;
+    }
+
+    #interactPrompt {
+      display: none;
+      position: fixed;
+      bottom: 98px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(180, 83, 9, 0.94);
+      border: 1.5px solid #fde68a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 18px;
+      border-radius: 999px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* Bottom Build Hotbar & Hints */
+    #bottomBar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      z-index: 20;
+    }
+    #hotbar { display: flex; gap: 6px; }
+    .slot-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      padding: 6px 8px;
+      background: rgba(15, 31, 54, 0.96);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .slot-btn.active {
+      background: rgba(180, 83, 9, 0.35);
+      border-color: #fde047;
+    }
+    .s-num { position: absolute; top: 3px; left: 5px; font-size: 9.5px; font-weight: 800; color: #94a3b8; }
+    .s-name { font-size: 11.5px; font-weight: 800; margin-top: 3px; }
+    .s-cost { font-size: 10px; font-weight: 700; color: #fde68a; }
+
+    #hintBox {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      z-index: 15;
+      pointer-events: none;
+    }
+    #hintBox b { color: #fde68a; }
+
+    /* Modals */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 12, 24, 0.84);
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #0c1b30;
+      border: 2px solid rgba(251, 191, 36, 0.65);
+      border-radius: 14px;
+      padding: 18px 22px;
+      color: #e2e8f0;
+      max-width: 95vw;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 16px;
+    }
+    .modal-head h2 { margin: 0; color: #fde68a; font-size: 19px; }
+
+    #worldChartCanvas {
+      display: block;
+      width: min(560px, 84vw);
+      height: min(560px, 72vh);
+      border-radius: 10px;
+      border: 2px solid #fbbf24;
+      cursor: pointer;
+    }
+    .chart-note {
+      margin-top: 9px;
+      font-size: 12.5px;
+      color: #bae6fd;
+      text-align: center;
+    }
+
+    .up-card {
+      background: rgba(18, 37, 64, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .up-card h3 { margin: 0; color: #fde68a; font-size: 15px; }
+    .up-card p { margin: 0; color: #cbd5e1; font-size: 12.5px; }
+    .max-tag {
+      display: inline-block;
+      color: #4ade80;
+      font-weight: 800;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top Controls & Laptop Cooling Bar -->
+  <div id="topBar" class="panel">
+    <a class="hub-link" href="../index.html">← BigHam Hub</a>
+    <button id="chartBtn" class="naut-btn ocean">Giant Sea Chart (M)</button>
+    <button id="shipyardBtn" class="naut-btn gold">Shipyard &amp; Upgrades (B)</button>
+    <select id="fpsSelect" class="naut-select" title="FPS Cap (30 FPS keeps laptop cool)">
+      <option value="20">20 FPS (Ultra Cool)</option>
+      <option value="30" selected>30 FPS (Cool)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Smooth)</option>
+    </select>
+    <select id="gfxSelect" class="naut-select" title="Graphics detail level">
+      <option value="eco">GFX: Eco</option>
+      <option value="balanced" selected>GFX: High (Cool)</option>
+      <option value="ultra">GFX: Ultra</option>
+    </select>
+    <span id="fpsVal">30 FPS</span>
+    <button id="pauseBtn" class="naut-btn">Pause (P)</button>
+    <button id="soundBtn" class="naut-btn">SFX: On</button>
+    <button id="saveBtn" class="naut-btn">Save</button>
+    <button id="resetBtn" class="naut-btn danger">Reset</button>
+    <button id="helpBtn" class="naut-btn">Guide (H)</button>
+  </div>
+
+  <!-- Top-Left Vitals, Resources & Voyage Progress -->
+  <div id="leftHud" class="panel">
+    <div class="hud-title">Sundrift Odyssey</div>
+    <div id="modePill">ON FOOT • ISLAND EXPLORER</div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Ship Hull</span><span id="shipHpText">280/280</span></div>
+      <div class="bar-track"><div id="shipHpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Explorer HP</span><span id="heroHpText">140/140</span></div>
+      <div class="bar-track"><div id="heroHpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="res-row">
+      <span class="res-gold">Gold: <strong id="goldVal">140</strong></span>
+      <span class="res-wood">Timber: <strong id="timberVal">60</strong></span>
+      <span class="res-stone">Stone: <strong id="stoneVal">30</strong></span>
+    </div>
+    <div class="stat-grid">
+      <div><span>Location</span><strong id="regionVal">Port Haven</strong></div>
+      <div><span>World Charted</span><strong id="chartPctVal">1.2%</strong></div>
+      <div><span>Lighthouses</span><strong id="lighthouseVal">1 / 8</strong></div>
+      <div><span>Sea Titans</span><strong id="bossVal">0 / 4</strong></div>
+    </div>
+  </div>
+
+  <!-- Boss Health Bar -->
+  <div id="bossBarWrap" class="panel">
+    <div id="bossName">Kraken of the Abyss</div>
+    <div class="bar-track"><div id="bossHpFill"></div></div>
+  </div>
+
+  <!-- Top-Right Local Compass Radar -->
+  <div id="radarBox" class="panel">
+    <canvas id="minimapCanvas" width="186" height="186"></canvas>
+    <div class="wind-row">
+      <span>WIND</span>
+      <span id="windArrow">↑</span>
+      <span style="color:#fde68a;">24K × 24K SEA</span>
+    </div>
+  </div>
+
+  <div id="toastBox"></div>
+  <div id="interactPrompt"></div>
+
+  <!-- Bottom-Left Quick Controls -->
+  <div id="hintBox" class="panel">
+    <b>WASD / Arrows</b> Sail or Walk • <b>E</b> Board/Anchor, Chests &amp; Lighthouses<br />
+    <b>Left-Click</b> Cannons / Cutlass • <b>Q</b> Mortar / Bow • <b>Space</b> Gust / Roll<br />
+    <b>1–5 + Right-Click / F</b> Build on Islands • <b>M</b> Giant World Chart • <b>B</b> Shipyard
+  </div>
+
+  <!-- Bottom Island Build Hotbar -->
+  <div id="bottomBar" class="panel">
+    <div id="hotbar"></div>
+  </div>
+
+  <!-- Interactive 24,000 x 24,000 Full-World Sea Chart Modal -->
+  <div id="chartModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Giant 24,000 × 24,000 Sea Chart</h2>
+        <button id="closeChartBtn" class="naut-btn danger">Close (Esc / M)</button>
+      </div>
+      <canvas id="worldChartCanvas" width="560" height="560"></canvas>
+      <div class="chart-note">
+        <b>Tip:</b> Click any glowing <span style="color:#fde047;">★ Lit Lighthouse</span> to <b>Fast-Travel</b> your ship across the giant world! Red circles mark the <b>4 Colossal Sea Titans</b>.
+      </div>
+    </div>
+  </div>
+
+  <!-- Shipyard & Upgrades Modal -->
+  <div id="shipyardModal" class="modal-overlay">
+    <div class="modal-card" style="width: 560px;">
+      <div class="modal-head">
+        <h2>Port Haven Shipyard &amp; Gear</h2>
+        <button id="closeShipyardBtn" class="naut-btn danger">Close (Esc / B)</button>
+      </div>
+      <div id="shipyardBody"></div>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div id="helpModal" class="modal-overlay">
+    <div class="modal-card" style="width: 580px;">
+      <div class="modal-head">
+        <h2>Sundrift Odyssey — Explorer's Guide</h2>
+        <button id="closeHelpBtn" class="naut-btn gold">Set Sail!</button>
+      </div>
+      <ul style="font-size:13px; line-height:1.68; padding-left:18px; margin:0;">
+        <li><b>Giant 24,000 × 24,000 Seamless World:</b> Sail across <b>7 Ocean Regions</b> (Azure Shallows, Emerald Tropics, Amber Archipelago, Sunken Shoals, Cinderpeak Reach, Frostfjord Sea, and Storm Crown Abyss) with <b>28 named islands</b>!</li>
+        <li><b>Seamless Sailing &amp; Landing (E):</b> Walk down Port Haven's pier and press <b>E</b> to board your ship. Sail near any island beach and press <b>E</b> to drop anchor &amp; explore on foot! Catch the live <b>Wind</b> arrow for a speed boost.</li>
+        <li><b>Combat &amp; Harvesting:</b> On ship, <b>Left-Click</b> fires Broadside Cannons and <b>Q</b> launches a 5-shell Storm-Mortar! On foot, <b>Left-Click</b> swings your Sunblade (fights monsters &amp; harvests Timber/Stone/Crystals) and <b>Q</b> fires your Star-Bow.</li>
+        <li><b>8 Ancient Lighthouses &amp; Fast-Travel:</b> Find and press <b>E</b> at unlit Lighthouses across the ocean for big Gold, massive map reveals, and instant <b>Fast-Travel</b> via the Giant Sea Chart (<b>M</b> / <b>Tab</b>).</li>
+        <li><b>Build Island Towns &amp; Upgrade Your Ship:</b> Build Campfires, Stone Walls, Watchtowers, Coastal Cannons, and Gold-generating Trade Windmills (<b>1–5</b>, <b>Right-Click / F</b>, <b>X</b> salvage). Press <b>B</b> anytime to upgrade your Sloop into a <b>Sun-Galleon Flagship</b> and hunt all <b>4 Colossal Sea Titans</b>!</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Offline file:// Classic Scripts -->
+  <script src="./config.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./world.js"></script>
+  <script src="./renderer.js"></script>
+  <script src="./game.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

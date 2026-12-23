@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BigHam Games — Game Collection Hub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #182742 0%, #0a101d 65%, #060911 100%);
+      color: #f1f5f9;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+      padding: 32px 20px 52px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 34px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      background: linear-gradient(90deg, #fde68a, #38f2ff, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      margin: 10px auto 0;
+      max-width: 660px;
+      color: #94a3b8;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      transition: transform 0.14s, border-color 0.14s;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(56, 242, 255, 0.65);
+    }
+
+    .card-banner {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .banner-mecharena {
+      background: linear-gradient(135deg, #0b1c36 0%, #153e75 50%, #7c2d12 100%);
+    }
+    .banner-rustsea {
+      background: linear-gradient(135deg, #2b1810 0%, #4a2614 50%, #142b33 100%);
+    }
+    .banner-sundrift {
+      background: linear-gradient(135deg, #0b3b5c 0%, #0d6e6e 52%, #7c4a14 100%);
+    }
+    .banner-titan3d {
+      background: linear-gradient(135deg, #0b2640 0%, #1a1b4b 50%, #3d1428 100%);
+    }
+    .banner-titan {
+      background: linear-gradient(135deg, #1b102c 0%, #0e3447 55%, #3b171b 100%);
+    }
+    .banner-aegis {
+      background: linear-gradient(135deg, #0d2238 0%, #14364a 60%, #1d1b38 100%);
+    }
+    .banner-skyward {
+      background: linear-gradient(135deg, #10332b 0%, #1b4d3e 55%, #4a3a18 100%);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e2e8f0;
+    }
+    .tag.new {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: #fb7185;
+      color: #fecdd3;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 20px;
+      color: #ffffff;
+    }
+
+    .card-body {
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 12px;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+
+    .feature-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: #94a3b8;
+      line-height: 1.55;
+    }
+
+    .card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .play-btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+      transition: filter 0.12s;
+    }
+    .play-btn:hover { filter: brightness(1.12); }
+
+    .btn-mecharena {
+      background: linear-gradient(135deg, #0284c7, #e11d48);
+      border: 1px solid #38f2ff;
+    }
+    .btn-rustsea {
+      background: linear-gradient(135deg, #b45309, #0e7490);
+      border: 1px solid #fb923c;
+    }
+    .btn-sundrift {
+      background: linear-gradient(135deg, #0284c7, #d97706);
+      border: 1px solid #fde68a;
+    }
+    .btn-titan3d {
+      background: linear-gradient(135deg, #0ea5e9, #7c3aed);
+      border: 1px solid #38f2ff;
+    }
+    .btn-titan {
+      background: linear-gradient(135deg, #e11d48, #0284c7);
+      border: 1px solid #38f2ff;
+    }
+    .btn-aegis {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      border: 1px solid #7dd3fc;
+    }
+    .btn-skyward {
+      background: linear-gradient(135deg, #059669, #b45309);
+      border: 1px solid #fde68a;
+    }
+
+    .path-note {
+      font-size: 11px;
+      color: #64748b;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .tip-bar {
+      margin-top: 28px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 242, 255, 0.28);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .tip-bar strong { color: #38f2ff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">BigHam Games Collection</div>
+      <h1>BigHam Games!</h1>
+      <p class="subtitle">
+        All your custom 2D &amp; 3D games saved in one place — each with built-in FPS controls &amp; Eco Mode to keep your laptop cool.
+      </p>
+    </header>
+
+    <div class="grid">
+      <!-- Game 7: Iron Clash: Mech Dominion (Competitive Mech Shooter) -->
+      <div class="card">
+        <div class="card-banner banner-mecharena">
+          <div class="tag-row">
+            <span class="tag new">FLAGSHIP • MECH LEAGUE</span>
+            <span class="tag">10 Game Modes &amp; Boss Raid</span>
+            <span class="tag">44 Mechs &amp; 44 Weapons</span>
+          </div>
+          <h2>Iron Clash: Mech Dominion</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Competitive 2D Mech combat league with a Full-Screen Illuminated Hangar, 10 action modes, 44 unique 2/4/6-leg &amp; Hover Mechs, 44 dual-arm Weapons, 22 customizable Pilots, 28 Skins, 16 Micro Upgrades &amp; 18 Ranked Divisions!
+          </p>
+          <ul class="feature-list">
+            <li><b>Full-Screen Animated Hangar (H):</b> Customize 3 Squad Bays on illuminated turntables, customize Pilots &amp; Paint Skins, crack Supply Crates &amp; spend <b>Platinum Coins (PC)</b>!</li>
+            <li>Unlock <b>44 Original Mechs</b> (Skyhopper, Razordash, Bulwark, Acidwing, Lockstar, Sanctum, Mirage, Aerojump, Siegebreaker &amp; Apex-X) &amp; <b>44 Dual-Arm Weapons</b></li>
+            <li>Battle across <b>10 Modes</b> (Solo &amp; Duo Mech Strike, Boss Raid, Horde Survival, Convoy Escort, Sector Lock, Shard Rush, Vault Breacher, Squad Takedown &amp; Proving Ground)</li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-mecharena" href="./mech-arena/index.html">Play Iron Clash: Mech Dominion</a>
+            <div class="path-note">mech-arena/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 6: Giant Desolate Robot Wasteland -->
+      <div class="card">
+        <div class="card-banner banner-rustsea">
+          <div class="tag-row">
+            <span class="tag">MECH + CARRIER BOAT</span>
+            <span class="tag">18 Bigger Mega-Islands</span>
+            <span class="tag">100% War Machines</span>
+          </div>
+          <h2>Rustsea Drifter</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Gritty, semi-realistic 24,000 × 24,000 desolate Rust-Sea with 18 HUGE wasteland islands! Play as small robot UNIT-07, sprint across islands in a Fast-Running Mech, and load your Mech right onto your Armored Carrier Boat!
+          </p>
+          <ul class="feature-list">
+            <li>Pilot a blazing-fast <b>Articulated Running Mech (E)</b> with 360° swiveling torso, twin autocannons, 4× Rockets &amp; Jet-Sprint — then load it visibly onto your <b>Armored Mech-Carrier Boat</b> to cross the Rust-Sea!</li>
+            <li>High-detail weathered metallic graphics on every moving machine matching the terrain, plus <b>EMP Stun Nova (Q)</b>, flying <b>Escort Gun-Drones &amp; Salvage Bots (4–5)</b></li>
+            <li>Salvage 26 Floating Hulks, activate <b>8 Fast-Travel Signal Relays (M)</b>, and battle Sea &amp; Land War Machines + <b>4 Colossal Boss Titans</b></li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-rustsea" href="./rustsea-drifter/index.html">Play Rustsea Drifter</a>
+            <div class="path-note">rustsea-drifter/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 5: Giant 2D Open-Sea Adventure -->
+      <div class="card">
+        <div class="card-banner banner-sundrift">
+          <div class="tag-row">
+            <span class="tag">GIANT 24K WORLD</span>
+            <span class="tag">28 Islands &amp; 7 Seas</span>
+            <span class="tag">Sailing + Building</span>
+          </div>
+          <h2>Sundrift Odyssey</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Colossal 24,000 × 24,000 seamless 2D open-sea &amp; archipelago adventure! Sail across 7 ocean regions, step ashore on 28 named islands, build harbor towns, ignite 8 Lighthouses, and hunt 4 Colossal Sea Titans.
+          </p>
+          <ul class="feature-list">
+            <li>Instant-loading <b>24,000 × 24,000</b> world with live wind, Day/Sunset/Moonlit-Night cycle &amp; Fog-of-War <b>Fast-Travel Sea Chart (M)</b></li>
+            <li>Seamless <b>Ship ↔ On-Foot (E)</b> exploration: upgrade your Coastal Sloop all the way to a 4-cannon <b>Sun-Galleon Flagship (B)</b></li>
+            <li>Harvest timber/stone/crystals, open 90+ Treasure Chests, build Windmills &amp; Coastal Cannons, and battle the <b>Kraken, Magma Leviathan, Frostback Titan &amp; Dread-Galleon</b></li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-sundrift" href="./sundrift-odyssey/index.html">Play Sundrift Odyssey</a>
+            <div class="path-note">sundrift-odyssey/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 4: 3D Flagship -->
+      <div class="card">
+        <div class="card-banner banner-titan3d">
+          <div class="tag-row">
+            <span class="tag">FULL 3D</span>
+            <span class="tag">WebGL 3D Engine</span>
+            <span class="tag">6 Enemy Camps</span>
+          </div>
+          <h2>Aegis Titan 3D: Frontier 2245</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            True hardware-accelerated 3D frontier planet with 3D mountain heightmap terrain, smoothly blended biomes, translucent 3D river, jetpack jumping, and pilotable 3D Vanguard Mechs!
+          </p>
+          <ul class="feature-list">
+            <li>Explore a <b>1200m × 1200m 3D world</b> across Alpine Highlands, Red-Rock Canyon, Overgrown Ruins, Glacial Tundra &amp; Volcanic Caldera</li>
+            <li>Pilot <b>3D Vanguard Combat Mechs</b>, fight 3D Quad-Drones, Striders, Grav-Tanks &amp; 6-Legged Hex-Walker Bosses, and liberate <b>6 Fortified 3D Enemy Camps</b></li>
+            <li>Build 3D turrets, Tesla pylons, walls &amp; 1-click Forward Outposts directly on 3D hills with full 360° orbit camera &amp; laptop cooling controls</li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-titan3d" href="./titan-3d/index.html">Play Aegis Titan 3D: Frontier 2245</a>
+            <div class="path-note">titan-3d/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 3: Saved 2D Flagship -->
+      <div class="card">
+        <div class="card-banner banner-titan">
+          <div class="tag-row">
+            <span class="tag">Saved 2D</span>
+            <span class="tag">Huge 8000×6400 World</span>
+            <span class="tag">8 Enemy Camps</span>
+          </div>
+          <h2>Aegis Titan: Frontline 2240</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Massive natural frontier planet with realistic articulated Exosuits, dual-axis Mechs, war machines, pine forests, meandering river, canyons, tundra &amp; volcanic calderas.
+          </p>
+          <ul class="feature-list">
+            <li>Raid &amp; liberate <b>8 fortified Enemy Camps</b> across alpine forests, red-rock canyons, glacial tundra &amp; volcanic ridges</li>
+            <li>Realistic multi-part Soldier (independent leg stride + rifle aim), Dual-Axis Vanguard Mech, Carbon Quad-Drones, Strider Walkers, Grav-MBT Tanks &amp; 6-Legged Hex-Walker Bosses</li>
+            <li>Additive neon bloom lighting, shell casings, dust footsteps, Crashed Starship &amp; 1-click Forward Firebases</li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-titan" href="./titan-frontline/index.html">Play Aegis Titan: Frontline 2240</a>
+            <div class="path-note">titan-frontline/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 2: Aegis Forge -->
+      <div class="card">
+        <div class="card-banner banner-aegis">
+          <div class="tag-row">
+            <span class="tag">Futuristic Defense</span>
+            <span class="tag">War Machines</span>
+            <span class="tag">Wave Survival</span>
+          </div>
+          <h2>Aegis Forge 2199</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Focused sci-fi base builder &amp; war-machine wave defense around your central exo-colony command pad.
+          </p>
+          <ul class="feature-list">
+            <li>Fight escalating waves of Hunter-Drones, Strider Mechs, Siege Hover-Tanks &amp; Goliath Dreadnoughts</li>
+            <li>Build &amp; upgrade Walls, Shield Gates, Gatling/Rail Turrets, Tesla Pylons, Missile Pods &amp; Mechs</li>
+            <li>Cyber-Exosuit with Plasma Rifle, piercing Railgun &amp; jet-dash afterimages</li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-aegis" href="./aegis-forge/index.html">Play Aegis Forge 2199</a>
+            <div class="path-note">aegis-forge/ (edit config.js to customize)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game 1: Skyward Forge -->
+      <div class="card">
+        <div class="card-banner banner-skyward">
+          <div class="tag-row">
+            <span class="tag">Fantasy Adventure</span>
+            <span class="tag">Gravhand &amp; Aether</span>
+            <span class="tag">Vehicles &amp; Beacons</span>
+          </div>
+          <h2>Skyward Forge 2D</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Painterly 2D adventure with Gravhand snap-fusing, drivable Aether rovers &amp; airboats, Paraglider, and Light Beacons.
+          </p>
+          <ul class="feature-list">
+            <li>Grab, rotate &amp; snap-fuse wheels, fans, steering sticks, flame emitters, springs &amp; Timber cottages</li>
+            <li>3-hit Sword Combo, 360° Spin Attack, circular green Stamina Wheel &amp; Gloop/Grubkin camps</li>
+            <li>1-click Quickbuild blueprints &amp; full day/sunset/starry night lighting</li>
+          </ul>
+          <div class="card-footer">
+            <a class="play-btn btn-skyward" href="./skyward-forge/index.html">Play Skyward Forge 2D</a>
+            <div class="path-note">skyward-forge/</div>
+          </div>
+        </div>
+      </div>
+          <div class="card">
+        <div class="card-banner banner-skyward">
+          <h2>A Vacant Lantern</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">A narrated 2D lantern adventure.</p>
+          <div class="card-footer">
+            <a class="play-btn btn-skyward" href="./hollow-lantern/index.html">Play A Vacant Lantern</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-banner banner-skyward">
+          <h2>Windward Atlas</h2>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">Explore a 3D world, record wildlife and find hidden waterfalls. Needs a browser with WebGL.</p>
+          <div class="card-footer">
+            <a class="play-btn btn-skyward" href="./windward-atlas/Windward%20Atlas.html">Play Windward Atlas</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tip-bar">
+      <strong>Laptop Cooling &amp; Easy Editing:</strong> Every game defaults to <strong>30 FPS + Eco Mode</strong> so your laptop stays cool (adjust 20–60 FPS or press <strong>P</strong> to pause anytime). All future games will also be added right here!
+    </div>
+  </div>
+</body>
+</html>

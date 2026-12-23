@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS TITAN: FRONTLINE 2240 — BigHam Games</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090e1a;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+      color: #e2e8f0;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .vitals-panel {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      z-index: 12;
+      width: 252px;
+      background: rgba(10, 16, 28, 0.94);
+      border: 1px solid rgba(56, 242, 255, 0.48);
+      border-radius: 11px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .vitals-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      color: #38f2ff;
+    }
+
+    .scrap-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .bar-row span { width: 44px; }
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    #shieldFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0284c7, #38f2ff);
+    }
+    #hpFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+    }
+
+    #hudCamps {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fda4af;
+      padding-top: 3px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .top-actions {
+      position: fixed;
+      top: 12px;
+      left: 278px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 12;
+      max-width: calc(100vw - 530px);
+    }
+
+    .hud-btn, .hud-select, .hub-link {
+      background: rgba(10, 16, 28, 0.93);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .hud-btn:hover, .hud-select:hover, .hub-link:hover {
+      background: #1a2942;
+      border-color: #38f2ff;
+    }
+    .hub-link {
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+    .hud-select { outline: none; }
+    .hud-select option { background: #0f172a; color: #e2e8f0; }
+
+    .hud-btn.active-cyan { background: #0b6e88; border-color: #38f2ff; color: #fff; }
+    .hud-btn.active-danger { background: #9f1239; border-color: #fb7185; color: #fff; }
+    .hud-btn.active-amber { background: #a16207; border-color: #fde047; color: #fff; }
+
+    .minimap-wrap {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 12;
+      background: rgba(10, 16, 28, 0.94);
+      border: 1px solid rgba(56, 242, 255, 0.48);
+      border-radius: 11px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    #minimapCanvas {
+      width: 220px;
+      height: 172px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    #hudStats {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #7dd3fc;
+    }
+
+    .hotbar-wrap {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #selectedPartLabel {
+      background: rgba(10, 16, 28, 0.94);
+      border: 1px solid rgba(56, 242, 255, 0.4);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e0f2fe;
+    }
+
+    #hotbar {
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(10, 16, 28, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 9px;
+      background: #172236;
+      border: 2px solid rgba(100, 116, 139, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .hotbar-slot.selected {
+      border-color: #38f2ff;
+      background: #14364a;
+      box-shadow: 0 0 12px rgba(56, 242, 255, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .slot-num { position: absolute; top: 2px; left: 4px; font-size: 10px; font-weight: 700; color: #7dd3fc; }
+    .slot-cost { position: absolute; bottom: 1px; right: 4px; font-size: 9px; font-weight: 800; color: #fbbf24; }
+
+    .quick-tip {
+      font-size: 11px;
+      color: #e2e8f0;
+      background: rgba(10, 16, 28, 0.82);
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    #toast {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(10, 16, 28, 0.96);
+      border: 1px solid #38f2ff;
+      color: #e0f2fe;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 30;
+    }
+    #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 18, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid rgba(56, 242, 255, 0.5);
+      border-radius: 14px;
+      width: min(860px, 95vw);
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: #172236;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .close-btn {
+      background: rgba(190, 18, 60, 0.25);
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+
+    .bp-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #14283b;
+      border: 1px solid rgba(56, 242, 255, 0.45);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .cyber-btn {
+      background: linear-gradient(135deg, #0284c7, #0891b2);
+      border: 1px solid #38f2ff;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .part-card {
+      background: #172236;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+    .part-name { font-size: 13px; font-weight: 700; color: #38f2ff; }
+    .part-cost { font-size: 11px; font-weight: 700; color: #fbbf24; }
+    .part-desc { font-size: 11px; color: #cbd5e1; line-height: 1.35; margin-bottom: 6px; }
+    .part-card button { width: 100%; margin-top: auto; }
+
+    .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 12px; font-size: 13px; line-height: 1.55; }
+    .help-box { background: #172236; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 12px; }
+    .help-box h3 { margin: 0 0 8px 0; font-size: 14px; color: #38f2ff; }
+    .help-box kbd { background: #0f172a; border: 1px solid #38bdf8; border-radius: 4px; padding: 1px 6px; font-family: monospace; font-size: 11px; color: #bae6fd; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="vitals-panel">
+    <div class="vitals-top">
+      <div class="brand-title">TITAN FRONTLINE 2240</div>
+      <div class="scrap-pill">Scrap: <span id="hudScrap">320</span></div>
+    </div>
+    <div class="bar-row"><span>Shield</span><div class="bar-track"><div id="shieldFill"></div></div></div>
+    <div class="bar-row"><span>Hull</span><div class="bar-track"><div id="hpFill"></div></div></div>
+    <div id="hudCamps">Camps Cleared: 0 / 8</div>
+  </div>
+
+  <div class="top-actions">
+    <a href="../index.html" class="hub-link">← BigHam Hub</a>
+    <button id="btnRaid" class="hud-btn active-danger">Trigger Raid (N)</button>
+    <button id="btnAutoRaid" class="hud-btn active-danger">Raids: Active</button>
+    <button id="btnBlueprints" class="hud-btn active-cyan">Forward FOB (B)</button>
+    <button id="btnFreeBuild" class="hud-btn">Tactical Costs</button>
+    <button id="btnTrackpad" class="hud-btn">Left-Click: Fire</button>
+    <select id="fpsSelect" class="hud-select" title="Cap frame rate to keep your laptop cool">
+      <option value="20">20 FPS (Coolest)</option>
+      <option value="30" selected>30 FPS (Balanced)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Max)</option>
+    </select>
+    <select id="gfxSelect" class="hud-select" title="Graphics detail & bloom lighting level">
+      <option value="eco">GFX: Eco</option>
+      <option value="balanced" selected>GFX: High (Cool)</option>
+      <option value="ultra">GFX: Ultra</option>
+    </select>
+    <button id="btnPause" class="hud-btn">Pause (P)</button>
+    <button id="btnMute" class="hud-btn">Audio: On</button>
+    <button id="btnSave" class="hud-btn">Save</button>
+    <button id="btnReset" class="hud-btn">Reset</button>
+    <button id="btnHelp" class="hud-btn">Guide (H)</button>
+  </div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimapCanvas" width="220" height="172"></canvas>
+    <div id="hudStats">CITADEL · Kills: 0 · 30 FPS</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="hotbar-wrap">
+    <div id="selectedPartLabel">Gatling Turret — Rapid dual rotary autocannon</div>
+    <div id="hotbar"></div>
+    <div class="quick-tip">
+      Move: <b>WASD</b> · Dash: <b>Space</b> · Fire: <b>Left-Click</b> · Railgun/Rockets: <b>Q</b> · Build: <b>Right-Click / F</b> · Upgrade: <b>U</b> · Salvage: <b>X</b> · Mech/Supply: <b>E</b> · FOB: <b>B</b>
+    </div>
+  </div>
+
+  <div id="blueprintModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong style="color:#38f2ff; font-size:15px;">Forward Outpost Fabrication</strong>
+        <button id="btnCloseBlueprints" class="close-btn">Close (Esc)</button>
+      </div>
+      <div id="blueprintBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-card" style="width: min(740px, 95vw);">
+      <div class="modal-header">
+        <strong style="color:#38f2ff; font-size:15px;">AEGIS TITAN: FRONTLINE 2240 — Campaign Manual</strong>
+        <button id="btnCloseHelp" class="close-btn">Close (Esc)</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <div class="help-box">
+            <h3>Conquer 8 Enemy Camps</h3>
+            <div>Follow the red <b>Compass Arrow</b> or check the <b>Radar</b> (red dots) across the giant <b>8000×6400</b> natural frontier!</div>
+            <div>Destroy each camp's hostile laser turrets, war machines, and pulsing <b>Crimson Command Core</b> to liberate it for huge Scrap rewards!</div>
+          </div>
+          <div class="help-box">
+            <h3>Build Forward Firebases</h3>
+            <div>Press <kbd>B</kbd> right outside an Enemy Camp to drop a <b>1-Click Forward Assault Outpost</b>!</div>
+            <div>Or build custom turrets, shield gates, and Vanguard Mechs (<kbd>1</kbd>–<kbd>9</kbd>, <kbd>Right-Click</kbd> / <kbd>F</kbd>) and upgrade them with <kbd>U</kbd>!</div>
+          </div>
+          <div class="help-box">
+            <h3>Combat &amp; Piloting</h3>
+            <div><b>Left-Click</b>: Plasma Rifle / Twin Mech Cannons</div>
+            <div><kbd>Q</kbd>: Piercing <b>Railgun</b> / 4x <b>Homing Mech Rockets</b></div>
+            <div><kbd>E</kbd>: Pilot a <b>Vanguard Mech</b> OR claim glowing gold <b>Orbital Supply Drops</b>!</div>
+          </div>
+          <div class="help-box">
+            <h3>Customizing &amp; Laptop Cooling</h3>
+            <div>Adjust <b>FPS</b> (20–60), toggle <b>Eco Mode</b>, or press <kbd>P</kbd> to pause.</div>
+            <div>Edit <code>config.js</code> inside <code>BigHam Games/titan-frontline/</code> to tune any stats!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="world.js"></script>
+  <script src="gfx.js"></script>
+  <script src="entities.js"></script>
+  <script src="game.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

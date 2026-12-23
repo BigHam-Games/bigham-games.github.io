@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyward Forge 2D — Skyreach Gravhand Adventure</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b191c;
+      font-family: "Segoe UI", Roboto, Ubuntu, Georgia, serif;
+      color: #f3f7f4;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* Top-left Champion Vitals (Hearts, Gleams, Aether Battery) */
+    .vitals-panel {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(12, 24, 27, 0.90);
+      border: 1px solid rgba(217, 180, 74, 0.52);
+      border-radius: 12px;
+      padding: 8px 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .vitals-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: #e6c565;
+      text-transform: uppercase;
+    }
+
+    #hudHearts {
+      font-size: 18px;
+      letter-spacing: 2px;
+      color: #ff4d6d;
+      text-shadow: 0 0 8px rgba(255, 77, 109, 0.55);
+    }
+
+    .gleam-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+    .gleam-gem {
+      display: inline-block;
+      width: 10px;
+      height: 13px;
+      background: #22c55e;
+      clip-path: polygon(50% 0%, 100% 28%, 100% 72%, 50% 100%, 0% 72%, 0% 28%);
+      box-shadow: 0 0 6px #34d399;
+    }
+
+    .battery-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #a7f3d0;
+    }
+    .battery-track {
+      width: 135px;
+      height: 8px;
+      background: rgba(15, 36, 38, 0.9);
+      border: 1px solid rgba(66, 255, 208, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #batteryFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #42ffd4);
+      box-shadow: 0 0 8px rgba(66, 255, 212, 0.7);
+      transition: width 0.12s;
+    }
+
+    /* Action Buttons Bar */
+    .top-actions {
+      position: fixed;
+      top: 12px;
+      left: 266px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 12;
+      max-width: calc(100vw - 510px);
+    }
+
+    .hud-btn, .hud-select {
+      background: rgba(13, 27, 30, 0.90);
+      border: 1px solid rgba(217, 180, 74, 0.42);
+      color: #f1f5f2;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .hud-btn:hover, .hud-select:hover {
+      background: rgba(24, 48, 52, 0.96);
+      border-color: #ffd166;
+    }
+    .hud-select {
+      outline: none;
+    }
+    .hud-select option {
+      background: #0e1e21;
+      color: #f1f5f2;
+    }
+    .hud-btn:active { transform: translateY(1px); }
+    .hud-btn.active-aether {
+      background: rgba(16, 128, 100, 0.88);
+      border-color: #49ffd0;
+      color: #ffffff;
+    }
+    .hud-btn.active-gold {
+      background: rgba(161, 114, 24, 0.9);
+      border-color: #fde68a;
+      color: #ffffff;
+    }
+
+    /* Minimap */
+    .minimap-wrap {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 12;
+      background: rgba(12, 24, 27, 0.92);
+      border: 1px solid rgba(217, 180, 74, 0.55);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #minimapCanvas {
+      width: 210px;
+      height: 160px;
+      border-radius: 7px;
+      border: 1px solid rgba(66, 255, 208, 0.3);
+    }
+
+    #hudClock {
+      font-size: 11px;
+      color: #e6c565;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    /* Bottom Aether Capsule Hotbar */
+    .hotbar-wrap {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #selectedPartLabel {
+      background: rgba(12, 24, 27, 0.86);
+      border: 1px solid rgba(66, 255, 208, 0.4);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d1fae5;
+    }
+
+    #hotbar {
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(12, 24, 27, 0.92);
+      border: 1px solid rgba(217, 180, 74, 0.5);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      background: rgba(24, 44, 48, 0.85);
+      border: 2px solid rgba(148, 163, 160, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.12s;
+    }
+    .hotbar-slot:hover { border-color: rgba(230, 197, 101, 0.75); }
+    .hotbar-slot.selected {
+      border-color: #42ffd4;
+      background: rgba(20, 68, 64, 0.95);
+      box-shadow: 0 0 14px rgba(66, 255, 212, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .slot-num {
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #e6c565;
+    }
+
+    .quick-tip {
+      font-size: 11px;
+      color: #ecfdf5;
+      background: rgba(12, 24, 27, 0.68);
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 82px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(12, 26, 28, 0.94);
+      border: 1px solid #42ffd4;
+      color: #ecfdf5;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 30;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 14, 16, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #0e1e21;
+      border: 1px solid rgba(217, 180, 74, 0.58);
+      border-radius: 16px;
+      width: min(860px, 95vw);
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      border-bottom: 1px solid rgba(217, 180, 74, 0.3);
+      background: rgba(18, 38, 42, 0.85);
+    }
+
+    .modal-tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid rgba(217, 180, 74, 0.35);
+      color: #cbd5d1;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0f766e;
+      border-color: #42ffd4;
+      color: #ffffff;
+    }
+
+    .close-btn {
+      background: rgba(185, 28, 28, 0.25);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .close-btn:hover { background: rgba(185, 28, 28, 0.45); }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+
+    .bp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      gap: 12px;
+    }
+
+    .bp-card {
+      background: rgba(20, 42, 46, 0.85);
+      border: 1px solid rgba(66, 255, 208, 0.32);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bp-title { font-size: 15px; font-weight: 700; color: #e6c565; }
+    .bp-desc { font-size: 12px; color: #cbd5d1; line-height: 1.45; }
+    .bp-meta { font-size: 11px; color: #94a3b8; margin-top: auto; }
+    .gold-text { color: #ffd166; font-weight: 700; }
+
+    .aether-btn {
+      background: linear-gradient(135deg, #0d9488, #059669);
+      border: 1px solid #42ffd4;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .aether-btn:hover { filter: brightness(1.12); }
+
+    .ghost-btn {
+      background: rgba(30, 56, 60, 0.85);
+      border: 1px solid rgba(217, 180, 74, 0.45);
+      color: #e6c565;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .menu-hint {
+      font-size: 13px;
+      color: #a7f3d0;
+      margin-bottom: 12px;
+    }
+
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .part-card {
+      background: rgba(20, 42, 46, 0.85);
+      border: 1px solid rgba(217, 180, 74, 0.3);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+    }
+    .part-name { font-size: 13px; font-weight: 700; color: #e6c565; }
+    .part-desc { font-size: 11px; color: #cbd5d1; line-height: 1.35; }
+    .part-actions { display: flex; gap: 6px; width: 100%; margin-top: auto; }
+    .part-actions button { flex: 1; }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .help-box {
+      background: rgba(20, 42, 46, 0.82);
+      border: 1px solid rgba(217, 180, 74, 0.32);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .help-box h3 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      color: #e6c565;
+    }
+    .help-box kbd {
+      background: #0b191c;
+      border: 1px solid #42ffd4;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #a7f3d0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="vitals-panel">
+    <div class="vitals-row">
+      <div class="brand-title">Skyward Forge</div>
+      <div class="gleam-badge"><span class="gleam-gem"></span><span id="hudGleams">120</span></div>
+    </div>
+    <div id="hudHearts">♥♥♥♥♥</div>
+    <div class="battery-wrap">
+      <span>Aether Cell</span>
+      <div class="battery-track"><div id="batteryFill"></div></div>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <a href="../index.html" class="hud-btn" style="text-decoration:none; border-color:rgba(251,191,36,0.6); color:#fde68a;">← BigHam Hub</a>
+    <button id="btnQuickbuild" class="hud-btn active-aether">Quickbuild (B)</button>
+    <button id="btnParts" class="hud-btn">Aether Parts</button>
+    <button id="btnFreeBuild" class="hud-btn active-aether">Free-Build: On</button>
+    <button id="btnTrackpad" class="hud-btn" title="Swap Left-Click between Sword and Gravhand for trackpads (M)">Left-Click: Sword</button>
+    <select id="fpsSelect" class="hud-select" title="Cap frame rate to keep your laptop cool">
+      <option value="20">20 FPS (Coolest)</option>
+      <option value="30" selected>30 FPS (Balanced)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Max)</option>
+    </select>
+    <button id="btnEco" class="hud-btn active-aether" title="Eco Mode lowers pixel resolution scale & cloud passes to keep CPU/GPU cool">Eco: On</button>
+    <button id="btnPause" class="hud-btn" title="Pause rendering to rest laptop (P)">Pause (P)</button>
+    <button id="btnTime" class="hud-btn">Time (T)</button>
+    <button id="btnMute" class="hud-btn">Sound: On</button>
+    <button id="btnSave" class="hud-btn">Save</button>
+    <button id="btnReset" class="hud-btn">Reset</button>
+    <button id="btnHelp" class="hud-btn">Guide (H)</button>
+  </div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimapCanvas" width="210" height="160"></canvas>
+    <div id="hudClock">08:00 · Skyreach Field</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="hotbar-wrap">
+    <div id="selectedPartLabel">Timber Deck — Buoyant wooden hull &amp; floor</div>
+    <div id="hotbar"></div>
+    <div class="quick-tip">
+      Move: <b>WASD</b> · Sprint: <b>Shift</b> · Roll/Glide: <b>Space</b> · Sword/Spin: <b>Left-Click (Hold)</b> · Gravhand Grab/Fuse: <b>Right-Click / U</b> · Spawn Part: <b>F</b> · Drive/Interact: <b>E</b> · Power: <b>G</b>
+    </div>
+  </div>
+
+  <!-- Quickbuild & Aether Parts Modal -->
+  <div id="buildModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-tabs">
+          <button id="tabQuickbuild" class="tab-btn active">Quickbuild Blueprints</button>
+          <button id="tabParts" class="tab-btn">Aether Devices &amp; Structures</button>
+        </div>
+        <button id="btnCloseBuild" class="close-btn">Close (Esc)</button>
+      </div>
+      <div id="buildBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Adventure Guide Modal -->
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-card" style="width: min(740px, 95vw);">
+      <div class="modal-header">
+        <strong style="color:#e6c565; font-size:15px;">Skyward Forge 2D — Champion's Guide</strong>
+        <button id="btnCloseHelp" class="close-btn">Close (Esc)</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <div class="help-box">
+            <h3>Hero &amp; Combat</h3>
+            <div><kbd>W A S D</kbd> or Arrows: Explore Skyreach</div>
+            <div><kbd>Shift</kbd>: Sprint (uses circular green Stamina Wheel)</div>
+            <div><kbd>Space</kbd>: Dodge Roll · Press in midair to <b>Paraglide</b>!</div>
+            <div><b>Left-Click</b>: 3-Hit Sword Combo (cuts grass &amp; triggers Aether devices!)</div>
+            <div><b>Hold Left-Click</b>: Charge 360° <b>Spin Attack</b>!</div>
+          </div>
+          <div class="help-box">
+            <h3>Gravhand Building &amp; Fusing</h3>
+            <div><b>Right-Click</b> or <kbd>U</kbd>: Grab any part or contraption with Gravhand!</div>
+            <div>Bring a held piece near another piece until the <b>gold fuse line</b> appears, then click/release to <b>SNAP-FUSE</b> them!</div>
+            <div><kbd>R</kbd> or <b>Scroll Wheel</b>: Rotate held part</div>
+            <div><kbd>F</kbd>: Spawn selected hotbar part at cursor</div>
+            <div><kbd>Q</kbd>: Detach last fused piece · <kbd>Del</kbd>: Recall construct</div>
+          </div>
+          <div class="help-box">
+            <h3>Driving &amp; Aether Devices</h3>
+            <div>Press <kbd>B</kbd> for 1-click <b>Quickbuild</b> (Skyreach Rover, Lake Airboat, Dragon Flame Chariot, Timber Cottage, Sky Launchpad)!</div>
+            <div>Walk up to a <b>Steering Stick</b> and press <kbd>E</kbd> to drive or sail your fused creation with <kbd>W A S D</kbd>!</div>
+            <div>Step onto a <b>Aether Spring</b> to launch into the sky and glide on your <b>Paraglider</b>!</div>
+            <div>Press <kbd>G</kbd> (or strike with sword) to toggle Fans, Wheels &amp; Flame Emitters!</div>
+          </div>
+          <div class="help-box">
+            <h3>Explore Skyreach</h3>
+            <div>Discover glowing <b>Light Beacons</b> (press <kbd>E</kbd> to restore Hearts &amp; earn Gleams) — including one on the Mirror Lake island!</div>
+            <div>Open <b>Treasure Chests</b> and defeat <b>Gloop Slimes</b> &amp; <b>Grubkin Camps</b> with your sword or a Flame Chariot!</div>
+            <div><b>Laptop Trackpad Tip</b>: Press <kbd>M</kbd> to swap Left-Click to Gravhand/Build.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="world.js"></script>
+  <script src="audio.js"></script>
+  <script src="build.js"></script>
+  <script src="game.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS FORGE 2199 — Futuristic War-Machine Defense &amp; Base Builder</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090e1a;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+      color: #e2e8f0;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* Top-left Exosuit Status Panel */
+    .vitals-panel {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      z-index: 12;
+      width: 242px;
+      background: rgba(11, 17, 30, 0.92);
+      border: 1px solid rgba(56, 242, 255, 0.45);
+      border-radius: 11px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .vitals-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      color: #38f2ff;
+    }
+
+    .scrap-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+    }
+    .bar-row span { width: 44px; }
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    #shieldFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0284c7, #38f2ff);
+      transition: width 0.1s;
+    }
+    #hpFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      transition: width 0.1s;
+    }
+
+    #hudWave {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fda4af;
+      padding-top: 2px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    /* Top Control Bar */
+    .top-actions {
+      position: fixed;
+      top: 12px;
+      left: 268px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 12;
+      max-width: calc(100vw - 510px);
+    }
+
+    .hud-btn, .hud-select {
+      background: rgba(11, 17, 30, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .hud-btn:hover, .hud-select:hover {
+      background: rgba(24, 36, 58, 0.96);
+      border-color: #38f2ff;
+    }
+    .hud-select { outline: none; }
+    .hud-select option { background: #0f172a; color: #e2e8f0; }
+
+    .hud-btn.active-cyan {
+      background: rgba(8, 112, 138, 0.92);
+      border-color: #38f2ff;
+      color: #ffffff;
+    }
+    .hud-btn.active-danger {
+      background: rgba(159, 18, 57, 0.9);
+      border-color: #fb7185;
+      color: #ffffff;
+    }
+    .hud-btn.active-amber {
+      background: rgba(161, 98, 7, 0.92);
+      border-color: #fde047;
+      color: #ffffff;
+    }
+
+    /* Radar Minimap */
+    .minimap-wrap {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 12;
+      background: rgba(11, 17, 30, 0.92);
+      border: 1px solid rgba(56, 242, 255, 0.45);
+      border-radius: 11px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #minimapCanvas {
+      width: 210px;
+      height: 158px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    #hudStats {
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #7dd3fc;
+    }
+
+    /* Bottom Tactical Hotbar */
+    .hotbar-wrap {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #selectedPartLabel {
+      background: rgba(11, 17, 30, 0.92);
+      border: 1px solid rgba(56, 242, 255, 0.4);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e0f2fe;
+    }
+
+    #hotbar {
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(11, 17, 30, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 9px;
+      background: #172236;
+      border: 2px solid rgba(100, 116, 139, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .hotbar-slot:hover { border-color: #7dd3fc; }
+    .hotbar-slot.selected {
+      border-color: #38f2ff;
+      background: #14364a;
+      box-shadow: 0 0 12px rgba(56, 242, 255, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .slot-num {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+
+    .slot-cost {
+      position: absolute;
+      bottom: 1px;
+      right: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      color: #fbbf24;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .quick-tip {
+      font-size: 11px;
+      color: #e2e8f0;
+      background: rgba(11, 17, 30, 0.78);
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(11, 17, 30, 0.96);
+      border: 1px solid #38f2ff;
+      color: #e0f2fe;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 30;
+    }
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 18, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid rgba(56, 242, 255, 0.5);
+      border-radius: 14px;
+      width: min(860px, 95vw);
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: #172236;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .close-btn {
+      background: rgba(190, 18, 60, 0.25);
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+
+    .bp-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #14283b;
+      border: 1px solid rgba(56, 242, 255, 0.45);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .cyber-btn {
+      background: linear-gradient(135deg, #0284c7, #0891b2);
+      border: 1px solid #38f2ff;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cyber-btn:hover { filter: brightness(1.12); }
+
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .part-card {
+      background: #172236;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+    .part-name { font-size: 13px; font-weight: 700; color: #38f2ff; }
+    .part-cost { font-size: 11px; font-weight: 700; color: #fbbf24; }
+    .part-desc { font-size: 11px; color: #cbd5e1; line-height: 1.35; margin-bottom: 6px; }
+    .part-card button { width: 100%; margin-top: auto; }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .help-box {
+      background: #172236;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .help-box h3 { margin: 0 0 8px 0; font-size: 14px; color: #38f2ff; }
+    .help-box kbd {
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #bae6fd;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="vitals-panel">
+    <div class="vitals-top">
+      <div class="brand-title">AEGIS FORGE 2199</div>
+      <div class="scrap-pill">Scrap: <span id="hudScrap">260</span></div>
+    </div>
+    <div class="bar-row"><span>Shield</span><div class="bar-track"><div id="shieldFill"></div></div></div>
+    <div class="bar-row"><span>Hull</span><div class="bar-track"><div id="hpFill"></div></div></div>
+    <div id="hudWave">Wave 0 · Hostiles: 3</div>
+  </div>
+
+  <div class="top-actions">
+    <a href="../index.html" class="hud-btn" style="text-decoration:none; border-color:rgba(251,191,36,0.55); color:#fde68a;">← BigHam Hub</a>
+    <button id="btnWave" class="hud-btn active-danger" title="Summon hostile war machines immediately (N)">Launch Wave (N)</button>
+    <button id="btnAutoWave" class="hud-btn active-danger">Waves: Active</button>
+    <button id="btnBlueprints" class="hud-btn active-cyan">Blueprints (B)</button>
+    <button id="btnFreeBuild" class="hud-btn">Tactical Costs</button>
+    <button id="btnTrackpad" class="hud-btn">Left-Click: Fire</button>
+    <select id="fpsSelect" class="hud-select" title="Cap frame rate to keep your laptop cool">
+      <option value="20">20 FPS (Coolest)</option>
+      <option value="30" selected>30 FPS (Balanced)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Max)</option>
+    </select>
+    <button id="btnEco" class="hud-btn active-cyan">Eco: On</button>
+    <button id="btnPause" class="hud-btn">Pause (P)</button>
+    <button id="btnMute" class="hud-btn">Audio: On</button>
+    <button id="btnSave" class="hud-btn">Save</button>
+    <button id="btnReset" class="hud-btn">Reset</button>
+    <button id="btnHelp" class="hud-btn">Guide (H)</button>
+  </div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimapCanvas" width="210" height="158"></canvas>
+    <div id="hudStats">Kills: 0 · 30 FPS</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="hotbar-wrap">
+    <div id="selectedPartLabel">Gatling Turret — Rapid-fire dual rotary autocannon</div>
+    <div id="hotbar"></div>
+    <div class="quick-tip">
+      Move: <b>WASD</b> · Dash: <b>Space</b> · Fire: <b>Left-Click</b> · Railgun/Rockets: <b>Q</b> · Build: <b>Right-Click / F</b> · Upgrade: <b>U</b> · Salvage: <b>X</b> · Pilot Mech: <b>E</b> · Trackpad: <b>M</b>
+    </div>
+  </div>
+
+  <!-- Blueprints Modal -->
+  <div id="blueprintModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong style="color:#38f2ff; font-size:15px;">Nanite Fabrication &amp; Defense Blueprints</strong>
+        <button id="btnCloseBlueprints" class="close-btn">Close (Esc)</button>
+      </div>
+      <div id="blueprintBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-card" style="width: min(740px, 95vw);">
+      <div class="modal-header">
+        <strong style="color:#38f2ff; font-size:15px;">AEGIS FORGE 2199 — Tactical Field Manual</strong>
+        <button id="btnCloseHelp" class="close-btn">Close (Esc)</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <div class="help-box">
+            <h3>Exosuit &amp; Vanguard Mech</h3>
+            <div><kbd>W A S D</kbd> / Arrows: Move (<kbd>Shift</kbd> to sprint)</div>
+            <div><kbd>Space</kbd>: Plasma Jet-Dash (brief invulnerability!)</div>
+            <div><b>Left-Click</b>: Plasma Pulse Rifle (or Twin Mech Autocannons)</div>
+            <div><kbd>Q</kbd>: Piercing <b>Railgun Beam</b> (or 4x Homing Mech Rockets!)</div>
+            <div><kbd>E</kbd>: Enter / Exit a built <b>Vanguard Combat Mech</b>!</div>
+          </div>
+          <div class="help-box">
+            <h3>Base Building &amp; Upgrades</h3>
+            <div><b>Right-Click</b> or <kbd>F</kbd>: Build selected structure on the grid</div>
+            <div><kbd>1</kbd>–<kbd>9</kbd> or Wheel: Select Wall, Shield Gate, Turrets, Tesla, Missiles, Repair Bay, Generator, or Mech!</div>
+            <div><kbd>U</kbd>: Repair or Upgrade structure (up to <b>Level 3</b>!)</div>
+            <div><kbd>X</kbd> / <kbd>Del</kbd>: Salvage structure for 75% Scrap refund</div>
+            <div><kbd>B</kbd>: Open 1-Click Defense Outpost Blueprint</div>
+          </div>
+          <div class="help-box">
+            <h3>Hostile War Machines</h3>
+            <div><b>Hunter-Drones</b>: Fast laser-targeting flyers</div>
+            <div><b>Strider Mechs</b>: Walking bipedal assault mechs</div>
+            <div><b>Siege Hover-Tanks</b>: Heavy armored artillery tanks (dodge red target circles!)</div>
+            <div><b>Goliath Dreadnought</b>: Massive 4-legged boss war machine every 3rd wave!</div>
+          </div>
+          <div class="help-box">
+            <h3>Customize &amp; Stay Cool</h3>
+            <div>Use the <b>FPS</b> dropdown (`20 / 30 / 45 / 60`), <b>Eco Mode</b>, or press <kbd>P</kbd> to pause and keep your laptop cool.</div>
+            <div>Want to tweak speeds, damage, scrap, or wave timers? Edit <b>config.js</b> in <code>aegis-forge/</code> and refresh Firefox!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="world.js"></script>
+  <script src="entities.js"></script>
+  <script src="game.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

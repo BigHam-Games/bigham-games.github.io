@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Titan 3D: Frontier 2245 — BigHam Games</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1624;
+      color: #f1f5f9;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+    }
+
+    #glCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* Clean opaque slate panels (no blur filters) to keep Linux Firefox cool! */
+    .panel {
+      background: rgba(10, 17, 29, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Top Control Bar */
+    #topBar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      z-index: 20;
+      max-width: 96vw;
+    }
+
+    .hub-link {
+      text-decoration: none;
+      background: rgba(56, 242, 255, 0.14);
+      border: 1px solid rgba(56, 242, 255, 0.55);
+      color: #7dd3fc;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+    .hub-link:hover { background: rgba(56, 242, 255, 0.25); }
+
+    .ctrl-btn, .ctrl-select {
+      background: rgba(20, 31, 50, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .ctrl-btn:hover, .ctrl-select:hover { border-color: #38f2ff; }
+    .ctrl-btn.active-toggle {
+      background: rgba(14, 165, 233, 0.35);
+      border-color: #38f2ff;
+      color: #ffffff;
+    }
+    .ctrl-btn.danger {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+    .ctrl-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Crisp Third-Person 3D Aiming Crosshair (active during Mouse-Look) */
+    #crosshair {
+      display: none;
+      position: fixed;
+      left: 50%;
+      top: 46%;
+      width: 26px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 22;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(56, 242, 255, 0.92);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
+    }
+    #crosshair::before {
+      left: 12px; top: 2px; width: 2px; height: 22px;
+    }
+    #crosshair::after {
+      top: 12px; left: 2px; width: 22px; height: 2px;
+    }
+    #crosshair .ch-dot {
+      position: absolute;
+      left: 10px; top: 10px;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      border: 1.5px solid #ffffff;
+      background: rgba(56, 242, 255, 0.4);
+    }
+    #crosshair.locked-enemy::before,
+    #crosshair.locked-enemy::after {
+      background: #ff3b30;
+    }
+    #crosshair.locked-enemy .ch-dot {
+      border-color: #ff3b30;
+      background: rgba(255, 59, 48, 0.55);
+    }
+
+    #lockBanner {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 116, 144, 0.88);
+      border: 1px solid #38f2ff;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    #fpsVal {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #4ade80;
+      padding: 0 5px;
+    }
+
+    /* Top-Left Vitals & Mission HUD */
+    #leftHud {
+      position: fixed;
+      top: 62px;
+      left: 12px;
+      width: 248px;
+      padding: 11px 13px;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .hud-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #38f2ff;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    #modePill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: rgba(56, 242, 255, 0.16);
+      border: 1px solid rgba(56, 242, 255, 0.45);
+      color: #bae6fd;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .bar-row {
+      margin-bottom: 7px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 2px;
+    }
+    .bar-track {
+      height: 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.15s;
+    }
+    #shieldBar { background: linear-gradient(90deg, #0284c7, #38f2ff); }
+    #hpBar { background: linear-gradient(90deg, #16a34a, #4ade80); }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 11.5px;
+    }
+    .stat-item span {
+      display: block;
+      font-size: 10px;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .stat-item strong {
+      color: #f8fafc;
+      font-weight: 800;
+    }
+
+    /* Subtle underwater screen tint when submerged in the 3D river */
+    #waterOverlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(14, 78, 108, 0.24) 0%, rgba(6, 46, 72, 0.56) 100%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s;
+      z-index: 12;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 132px;
+      color: #bae6fd;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Top-Right 2D Tactical Radar Minimap */
+    #radarBox {
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      padding: 8px 9px 7px;
+      z-index: 15;
+      text-align: center;
+    }
+    #minimapCanvas {
+      display: block;
+      width: 212px;
+      height: 212px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(56, 242, 255, 0.52);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+    }
+    .radar-caption {
+      font-size: 10px;
+      font-weight: 800;
+      color: #94a3b8;
+      margin-top: 5px;
+      letter-spacing: 0.5px;
+    }
+    .radar-legend {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 4px;
+      font-size: 9.5px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+    .radar-legend i {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    /* Contextual Mech/Drop Prompt & Toast */
+    #mechPrompt {
+      display: none;
+      position: fixed;
+      bottom: 104px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 116, 144, 0.92);
+      border: 1px solid #38f2ff;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 16px;
+      border-radius: 999px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    #toastBox {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 242, 255, 0.55);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 9px;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      max-width: 82vw;
+      text-align: center;
+    }
+
+    /* Bottom 3D Build Hotbar */
+    #bottomBar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      z-index: 20;
+      max-width: 97vw;
+    }
+
+    #hotbar {
+      display: flex;
+      gap: 6px;
+    }
+
+    .slot-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      padding: 6px 8px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .slot-btn:hover { border-color: #7dd3fc; }
+    .slot-btn.active {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: #38f2ff;
+      box-shadow: 0 0 12px rgba(56, 242, 255, 0.3);
+    }
+    .slot-num {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #94a3b8;
+    }
+    .slot-name {
+      font-size: 11.5px;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+    .slot-cost {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    .action-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-left: 4px;
+    }
+
+    #camHint {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      z-index: 15;
+      pointer-events: none;
+    }
+    #camHint b { color: #38f2ff; }
+
+    /* Modals */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 9, 18, 0.82);
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 560px;
+      max-width: 95vw;
+      background: #0f172a;
+      border: 1px solid rgba(56, 242, 255, 0.55);
+      border-radius: 14px;
+      padding: 22px 24px;
+      color: #e2e8f0;
+    }
+    .modal-card h2 {
+      margin: 0 0 10px;
+      color: #38f2ff;
+      font-size: 20px;
+    }
+    .modal-card ul {
+      margin: 0 0 16px;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    #webglError {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      color: #fecaca;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 24px;
+      text-align: center;
+      z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <div id="waterOverlay">SUBMERGED IN RIVER • Press [Space] to Swim Up</div>
+  <div id="crosshair"><div class="ch-dot"></div></div>
+  <div id="lockBanner">Move Mouse to Turn View • Click 3D View for 360° Lock (Esc to unlock cursor)</div>
+  <div id="webglError"></div>
+
+  <!-- Top Controls & Laptop Cooling Bar -->
+  <div id="topBar" class="panel">
+    <a class="hub-link" href="../index.html">← BigHam Hub</a>
+    <select id="fpsSelect" class="ctrl-select" title="FPS Cap (30 FPS keeps laptop cool)">
+      <option value="20">20 FPS (Ultra Cool)</option>
+      <option value="30" selected>30 FPS (Cool)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Smooth)</option>
+    </select>
+    <select id="gfxSelect" class="ctrl-select" title="3D Graphics Resolution & Draw Distance">
+      <option value="eco">GFX: Eco</option>
+      <option value="balanced" selected>GFX: High (Cool)</option>
+      <option value="ultra">GFX: Ultra 3D</option>
+    </select>
+    <span id="fpsVal">30 FPS</span>
+    <button id="pauseBtn" class="ctrl-btn">Pause (P)</button>
+    <button id="soundBtn" class="ctrl-btn">SFX: On</button>
+    <button id="mouseLookBtn" class="ctrl-btn active-toggle" title="Toggle Mouse-Look camera angling (V)">Mouse Aim: Lock (V)</button>
+    <button id="freeBuildBtn" class="ctrl-btn" title="Zero scrap cost for building (C)">Free-Build (C)</button>
+    <button id="trackpadBtn" class="ctrl-btn" title="Toggle Left-Click Fire vs Build (M)">Left-Click: Fire (M)</button>
+    <button id="autoRaidBtn" class="ctrl-btn active-toggle" title="Toggle automatic timed raids">Auto-Raids: On</button>
+    <button id="raidBtn" class="ctrl-btn danger" title="Launch war machine raid now (Limit: 10 per 2 minutes)">Raid (N) 10/10</button>
+    <button id="saveBtn" class="ctrl-btn">Save</button>
+    <button id="resetBtn" class="ctrl-btn danger">Reset</button>
+    <button id="helpBtn" class="ctrl-btn">Controls (H)</button>
+  </div>
+
+  <!-- Left Vitals & Mission HUD -->
+  <div id="leftHud" class="panel">
+    <div class="hud-title">Aegis Titan 3D</div>
+    <div id="modePill">EXOSUIT ON FOOT</div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Shield</span><span id="shieldText">120/120</span></div>
+      <div class="bar-track"><div id="shieldBar" class="bar-fill"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Armor / Hull</span><span id="hpText">160/160</span></div>
+      <div class="bar-track"><div id="hpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-item"><span>Scrap</span><strong id="scrapVal">360</strong></div>
+      <div class="stat-item"><span>Camps Liberated</span><strong id="campsVal">0 / 6</strong></div>
+      <div class="stat-item"><span>Biome</span><strong id="biomeVal">Alpine Highlands</strong></div>
+      <div class="stat-item"><span>Next Raid</span><strong id="waveVal">Wave 1 (45s)</strong></div>
+    </div>
+  </div>
+
+  <!-- Right 2D Topographic Military Radar Minimap -->
+  <div id="radarBox" class="panel">
+    <canvas id="minimapCanvas" width="212" height="212"></canvas>
+    <div class="radar-caption">TOPOGRAPHIC SAT-RADAR • 6 CAMPS</div>
+    <div class="radar-legend">
+      <span><i style="background:#38f2ff"></i>Base</span>
+      <span><i style="background:#dc2626"></i>Camp</span>
+      <span><i style="background:#fbbf24"></i>Drop</span>
+    </div>
+  </div>
+
+  <div id="toastBox"></div>
+  <div id="mechPrompt"></div>
+
+  <!-- Bottom-Left Quick Camera/Controls Hint -->
+  <div id="camHint" class="panel">
+    <b>Arrow Keys / WASD</b> Move • <b>Mouse</b> Change View &amp; Aim • <b>Space</b> Jet-Dash<br />
+    <b>Left-Click</b> Shoot • <b>Q</b> Railgun/Missiles • <b>E</b> Mech/Supply<br />
+    <b>Right-Click / F</b> Build • <b>U</b> Upgrade • <b>X</b> Salvage • <b>B</b> FOB • <b>=/-</b> Zoom
+  </div>
+
+  <!-- Bottom 3D Build Hotbar -->
+  <div id="bottomBar" class="panel">
+    <div id="hotbar"></div>
+    <div class="action-col">
+      <button id="outpostBtn" class="ctrl-btn" title="1-Click 3D Forward Outpost (125 Scrap)">FOB (B)</button>
+      <button id="upgradeBtn" class="ctrl-btn" title="Repair or Upgrade structure under crosshair (U)">Upgrade (U)</button>
+      <button id="salvageBtn" class="ctrl-btn" title="Salvage structure under crosshair (X)">Salvage (X)</button>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="modal-overlay">
+    <div class="modal-card">
+      <h2>Aegis Titan 3D: Frontier 2245 — Controls (Matched to 2D!)</h2>
+      <ul>
+        <li><b>Mouse View &amp; Shooting:</b> Move your mouse over the 3D view to smoothly change camera angle &amp; aim (click the 3D view for full 360° Pointer Lock; press <b>Esc</b> to unlock cursor or <b>V</b> to toggle).</li>
+        <li><b>Movement:</b> <b>Arrow Keys</b> (or <b>WASD</b>) move smoothly relative to where you're looking while turning the camera with the mouse! <b>Shift</b> sprints, <b>Space</b> triggers <b>Jetpack Dash-Jump</b>.</li>
+        <li><b>Combat:</b> <b>Left-Click</b> fires Plasma Rifle / Twin Mech Autocannons straight at your crosshair (works on ground AND flying drones!). <b>Q</b> fires piercing <b>Railgun Beam</b> (or 4× Homing Missiles in a Mech).</li>
+        <li><b>Building &amp; Upgrading (Same as 2D!):</b> <b>1–6</b> or <b>Mouse Wheel</b> picks structure, <b>Right-Click</b> or <b>F</b> builds, <b>U</b> repairs/upgrades (up to Lv.3), <b>X / Del</b> salvages, <b>B / Tab</b> drops a 1-click Forward Outpost, <b>E</b> pilots Mechs or claims Supply Drops!</li>
+        <li><b>Zoom &amp; Camera Backup:</b> <b>= / -</b> (or Ctrl+Wheel) zooms camera distance; <b>Arrow Keys</b> also orbit/tilt simultaneously with WASD.</li>
+        <li><b>Raids (10 per 2 Min Limit):</b> Press <b>N</b> to trigger a raid (capped at <b>10 raids per 2 minutes</b> to keep battles balanced &amp; smooth), or toggle <b>Auto-Raids</b> anytime.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="closeHelpBtn" class="ctrl-btn active-toggle">Got It — Back to Frontier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victoryModal" class="modal-overlay">
+    <div class="modal-card">
+      <h2>3D Frontier Liberated!</h2>
+      <p style="font-size:14px; line-height:1.6; color:#cbd5e1;">
+        Every hostile Command Reactor across the Alpine Highlands, Red-Rock Canyon, Overgrown Ruins, Glacial Tundra, and Volcanic Caldera has been destroyed!
+      </p>
+      <div class="modal-actions">
+        <button id="continueBtn" class="ctrl-btn active-toggle">Keep Exploring &amp; Building</button>
+        <button id="restartBtn" class="ctrl-btn danger">New 3D Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline file:// Classic Scripts (Zero external dependencies!) -->
+  <script src="./config.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./engine3d.js"></script>
+  <script src="./world3d.js"></script>
+  <script src="./models3d.js"></script>
+  <script src="./game3d.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

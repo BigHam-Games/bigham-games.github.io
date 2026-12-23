@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rustsea Drifter — Giant Desolate Robot Wasteland — BigHam Games</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111b22;
+      color: #f1f5f9;
+      font-family: "Segoe UI", Roboto, Ubuntu, sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    /* Clean opaque industrial rust-slate panels (zero blur filters for cool Linux Firefox!) */
+    .panel {
+      background: rgba(16, 22, 28, 0.92);
+      border: 1.5px solid rgba(245, 158, 11, 0.44);
+      border-radius: 10px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+    }
+
+    #topBar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      z-index: 20;
+      max-width: 96vw;
+    }
+
+    .hub-link {
+      text-decoration: none;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      color: #fcd34d;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+    }
+    .hub-link:hover { background: rgba(245, 158, 11, 0.28); }
+
+    .rust-btn, .rust-select {
+      background: rgba(28, 36, 46, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .rust-btn:hover, .rust-select:hover { border-color: #f59e0b; }
+    .rust-btn.amber {
+      background: linear-gradient(135deg, #9a3412, #d97706);
+      border-color: #fcd34d;
+      color: #ffffff;
+    }
+    .rust-btn.cyan {
+      background: linear-gradient(135deg, #0e7490, #0369a1);
+      border-color: #38f2ff;
+      color: #ffffff;
+    }
+    .rust-btn.danger {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+    .rust-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #fpsVal {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #4ade80;
+      padding: 0 4px;
+    }
+
+    #leftHud {
+      position: fixed;
+      top: 62px;
+      left: 12px;
+      width: 268px;
+      padding: 11px 13px;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .hud-title {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      color: #fb923c;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    #modePill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(56, 242, 255, 0.16);
+      border: 1px solid rgba(56, 242, 255, 0.5);
+      color: #bae6fd;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .bar-row { margin-bottom: 6px; }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 2px;
+    }
+    .bar-track {
+      height: 8px;
+      background: #0b1117;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.14s; }
+    #boatHpBar { background: linear-gradient(90deg, #0284c7, #38f2ff); }
+    #mechHpBar { background: linear-gradient(90deg, #b45309, #f59e0b); }
+    #botHpBar { background: linear-gradient(90deg, #0ea5e9, #7dd3fc); }
+    #energyBar { background: linear-gradient(90deg, #059669, #4ade80); }
+
+    .res-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .res-scrap { color: #fb923c; }
+    .res-alloy { color: #cbd5e1; }
+    .res-cores { color: #38f2ff; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 7px;
+      font-size: 11px;
+    }
+    .stat-grid span { display: block; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; }
+    .stat-grid strong { color: #f8fafc; }
+
+    #radarBox {
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      padding: 8px;
+      z-index: 15;
+      text-align: center;
+    }
+    #minimapCanvas {
+      display: block;
+      width: 186px;
+      height: 186px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(245, 158, 11, 0.5);
+    }
+    .wind-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+    #windArrow {
+      display: inline-block;
+      font-size: 15px;
+      color: #f59e0b;
+      transition: transform 0.2s;
+    }
+
+    #bossBarWrap {
+      display: none;
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 440px;
+      max-width: 82vw;
+      padding: 8px 14px;
+      z-index: 18;
+      text-align: center;
+    }
+    #bossName {
+      font-size: 13px;
+      font-weight: 900;
+      color: #fca5a5;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    #bossHpFill {
+      height: 10px;
+      background: linear-gradient(90deg, #991b1b, #ef4444);
+      width: 100%;
+    }
+
+    #toastBox {
+      position: fixed;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 22, 28, 0.95);
+      border: 1.5px solid #f59e0b;
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 9px;
+      z-index: 26;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      max-width: 82vw;
+      text-align: center;
+    }
+
+    #interactPrompt {
+      display: none;
+      position: fixed;
+      bottom: 98px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(154, 52, 18, 0.94);
+      border: 1.5px solid #fcd34d;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 18px;
+      border-radius: 999px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    #bottomBar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      z-index: 20;
+    }
+    #hotbar { display: flex; gap: 6px; }
+    .slot-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      padding: 6px 8px;
+      background: rgba(24, 32, 40, 0.96);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .slot-btn.active {
+      background: rgba(154, 52, 18, 0.42);
+      border-color: #f59e0b;
+    }
+    .s-num { position: absolute; top: 3px; left: 5px; font-size: 9.5px; font-weight: 800; color: #94a3b8; }
+    .s-name { font-size: 11.5px; font-weight: 800; margin-top: 3px; }
+    .s-cost { font-size: 10px; font-weight: 700; color: #fcd34d; }
+
+    #hintBox {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      z-index: 15;
+      pointer-events: none;
+    }
+    #hintBox b { color: #fb923c; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 10, 14, 0.86);
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #111820;
+      border: 2px solid rgba(245, 158, 11, 0.65);
+      border-radius: 14px;
+      padding: 18px 22px;
+      color: #e2e8f0;
+      max-width: 95vw;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 16px;
+    }
+    .modal-head h2 { margin: 0; color: #fb923c; font-size: 19px; }
+
+    #worldChartCanvas {
+      display: block;
+      width: min(560px, 84vw);
+      height: min(560px, 72vh);
+      border-radius: 10px;
+      border: 2px solid #f59e0b;
+      cursor: pointer;
+    }
+    .chart-note {
+      margin-top: 9px;
+      font-size: 12.5px;
+      color: #bae6fd;
+      text-align: center;
+    }
+
+    .up-card {
+      background: rgba(24, 34, 44, 0.94);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .up-card h3 { margin: 0; color: #fcd34d; font-size: 15px; }
+    .up-card p { margin: 0; color: #cbd5e1; font-size: 12.5px; }
+    .max-tag { display: inline-block; color: #4ade80; font-weight: 800; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="topBar" class="panel">
+    <a class="hub-link" href="../index.html">← BigHam Hub</a>
+    <button id="chartBtn" class="rust-btn cyan">Wasteland Chart (M)</button>
+    <button id="workshopBtn" class="rust-btn amber">Bot Workshop (B)</button>
+    <select id="fpsSelect" class="rust-select" title="FPS Cap (30 FPS keeps laptop cool)">
+      <option value="20">20 FPS (Ultra Cool)</option>
+      <option value="30" selected>30 FPS (Cool)</option>
+      <option value="45">45 FPS</option>
+      <option value="60">60 FPS (Smooth)</option>
+    </select>
+    <select id="gfxSelect" class="rust-select" title="Graphics detail level">
+      <option value="eco">GFX: Eco</option>
+      <option value="balanced" selected>GFX: High (Cool)</option>
+      <option value="ultra">GFX: Ultra</option>
+    </select>
+    <span id="fpsVal">30 FPS</span>
+    <button id="pauseBtn" class="rust-btn">Pause (P)</button>
+    <button id="soundBtn" class="rust-btn">SFX: On</button>
+    <button id="saveBtn" class="rust-btn">Save</button>
+    <button id="resetBtn" class="rust-btn danger">Reset</button>
+    <button id="helpBtn" class="rust-btn">Manual (H)</button>
+  </div>
+
+  <div id="leftHud" class="panel">
+    <div class="hud-title">Rustsea Drifter</div>
+    <div id="modePill">UNIT-07 ON FOOT • 1 DRONE</div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Carrier Boat Hull</span><span id="boatHpText">380/380</span></div>
+      <div class="bar-track"><div id="boatHpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Runner Mech Armor</span><span id="mechHpText">420/420</span></div>
+      <div class="bar-track"><div id="mechHpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>UNIT-07 Chassis</span><span id="botHpText">145/145</span></div>
+      <div class="bar-track"><div id="botHpBar" class="bar-fill"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label"><span>Battery Core</span><span id="energyText">100%</span></div>
+      <div class="bar-track"><div id="energyBar" class="bar-fill"></div></div>
+    </div>
+    <div class="res-row">
+      <span class="res-scrap">Scrap: <strong id="scrapVal">190</strong></span>
+      <span class="res-alloy">Alloy: <strong id="alloyVal">80</strong></span>
+      <span class="res-cores">Cores: <strong id="coresVal">35</strong></span>
+    </div>
+    <div class="stat-grid">
+      <div><span>Mega-Island / Sea</span><strong id="regionVal">Rusthaven Scrapyard</strong></div>
+      <div><span>World Mapped</span><strong id="chartPctVal">2.0%</strong></div>
+      <div><span>Signal Relays</span><strong id="relayVal">1 / 8</strong></div>
+      <div><span>Titan Mechs</span><strong id="bossVal">0 / 4</strong></div>
+    </div>
+  </div>
+
+  <div id="bossBarWrap" class="panel">
+    <div id="bossName">GOLIATH EXCAVATOR MK-IX</div>
+    <div class="bar-track"><div id="bossHpFill"></div></div>
+  </div>
+
+  <div id="radarBox" class="panel">
+    <canvas id="minimapCanvas" width="186" height="186"></canvas>
+    <div class="wind-row">
+      <span style="color:#fb923c;">SATELLITE TERRAIN RADAR</span>
+    </div>
+  </div>
+
+  <div id="toastBox"></div>
+  <div id="interactPrompt"></div>
+
+  <div id="hintBox" class="panel">
+    <b>WASD / Arrows</b> Sprint Mech, Move Bot or Sail Carrier Boat • <b>E</b> Board Mech / Load Mech onto Boat / Deploy Ashore • <b>R</b> Exit Mech / Crane Hoist<br />
+    <b>Left-Click</b> Autocannons / Naval Gun / Cutter • <b>Q</b> Rockets / Bombardment / EMP Nova • <b>Space</b> Jet-Sprint / Hydro-Turbo<br />
+    <b>1–5 + Right-Click / F</b> Deploy Drones &amp; Outposts • <b>M</b> 24K Sea &amp; Island Chart • <b>B</b> Workshop (Upgrade Mech &amp; Boat)
+  </div>
+
+  <div id="bottomBar" class="panel">
+    <div id="hotbar"></div>
+  </div>
+
+  <div id="chartModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Giant 24,000 × 24,000 Desolate Wasteland Chart</h2>
+        <button id="closeChartBtn" class="rust-btn danger">Close (Esc / M)</button>
+      </div>
+      <canvas id="worldChartCanvas" width="560" height="560"></canvas>
+      <div class="chart-note">
+        <b>Tip:</b> Click any active <span style="color:#38f2ff;">● Signal Relay Tower</span> to <b>Fast-Travel</b> your Carrier Boat (with your Fast-Running Mech locked aboard!) across the 18 massive wasteland islands! Red targets mark the <b>4 Colossal Boss War Machines</b>.
+      </div>
+    </div>
+  </div>
+
+  <div id="workshopModal" class="modal-overlay">
+    <div class="modal-card" style="width: 580px;">
+      <div class="modal-head">
+        <h2>UNIT-07 Robotics Workshop &amp; Upgrades</h2>
+        <button id="closeWorkshopBtn" class="rust-btn danger">Close (Esc / B)</button>
+      </div>
+      <div id="workshopBody"></div>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal-overlay">
+    <div class="modal-card" style="width: 590px;">
+      <div class="modal-head">
+        <h2>Rustsea Drifter — UNIT-07 Field Manual</h2>
+        <button id="closeHelpBtn" class="rust-btn amber">Deploy!</button>
+      </div>
+      <ul style="font-size:13px; line-height:1.68; padding-left:18px; margin:0;">
+        <li><b>18 Bigger Desolate Mega-Islands + Rust-Sea (24,000 × 24,000):</b> Sail across oil-slick sea channels between 18 giant wasteland islands, salvage 26 Floating Sea Hulks, dock at 5 Repair-Bot Barges, and sprint across cracked island roads!</li>
+        <li><b>Fast-Running Bipedal Mech (E) + Bring It ON Your Carrier Boat:</b> Hop into your fast articulated <b>Vanguard Runner Mech</b> (430+ sprint speed, 360° swiveling torso, twin autocannons, 4× Rockets <b>Q</b>, Jet-Sprint <b>Space</b>). Walk up to your <b>Armored Mech-Carrier Boat</b> and press <b>E</b> to lock your Mech right onto the open Mech-Bay Deck! Sail to any mega-island and press <b>E</b> near shore to drop the ramp and deploy straight into battle in your Mech!</li>
+        <li><b>Small Robot UNIT-07, EMP Nova &amp; Companion Bots:</b> Press <b>R</b> anytime to step out as UNIT-07! Unleash an <b>EMP Stun Nova (Q)</b>, pull physical scrap chunks magnetically, or press <b>4–5 + Right-Click / F</b> to deploy flying <b>Escort Gun-Drones</b> and <b>Salvage Harvester Bots</b> that follow both your Mech and Boat!</li>
+        <li><b>Weathered Realistic Machines &amp; 4 Colossal Bosses:</b> Battle autonomous Sea Gunboats, Hydro-Serpents, Scrap-Hounds, Saw-Crawlers, Striders, Sentinel Orbs, ERA Heavy Tanks &amp; <b>4 Colossal Boss War Machines</b>, and upgrade both your Mech &amp; Carrier Boat to Tier 4 in the <b>Workshop (B)</b>!</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./world.js"></script>
+  <script src="./renderer.js"></script>
+  <script src="./game.js"></script>
+  <script src="../bigham-intro.js"></script>
+</body>
+</html>

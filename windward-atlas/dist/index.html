@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b29">
+<meta name="description" content="Explore six climates in a third-person adventure across Windward Atlas.">
+<title>Windward Atlas</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="world.js"></script>
+<script defer src="features.js"></script>
+<script defer src="lighting.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<main id="game" aria-label="Windward Atlas exploration game">
+  <canvas id="view" aria-label="Third-person view of the world"></canvas>
+  <canvas id="precipitation" aria-hidden="true" width="1" height="1"></canvas>
+  <header class="top">
+    <div class="brand"><span class="sigil" aria-hidden="true">✧</span><span>WINDWARD<br>ATLAS</span></div>
+    <div id="compass" class="compass" aria-label="Compass"><span>W</span><span>·</span><strong>N</strong><span>·</span><span>E</span></div>
+    <div class="actions"><button id="wardrobe-button" aria-label="Wardrobe">Clothes <kbd>C</kbd></button><button id="guide-button" aria-label="Field journal">Journal <kbd>J</kbd></button><button id="map-button" aria-label="World atlas">Atlas <kbd>M</kbd></button></div>
+  </header>
+  <div class="reveal" id="arrival" aria-live="polite">
+    <p class="eyebrow" id="climate">Temperate woodland</p>
+    <h1 id="region">The Viridian Reach</h1>
+    <p id="tagline">Follow the wind through the cedar hills.</p>
+  </div>
+  <div class="weather" id="weather" aria-label="Current weather">Clear · Light wind</div>
+  <div class="tracking" id="tracking" aria-live="off"><span>◇</span> <span id="tracking-text"></span></div>
+  <div class="bottom">
+    <div class="explore">
+      <span class="eyebrow">FIELD JOURNAL</span>
+      <strong id="objective">Find the two creatures of the Reach</strong>
+      <span id="count">0 / 12 wildlife · 0 / 2 waterfalls</span>
+    </div>
+    <div class="controls"><span><kbd>↑ ← ↓ →</kbd> <span id="move-label">Move</span></span><span><kbd>Drag</kbd> Look</span><span id="run-control"><kbd>Shift</kbd> <span id="run-label">Run</span></span><span id="jump-control"><kbd>Space</kbd> Jump</span></div>
+    <button id="interact" hidden><kbd>E</kbd> <span id="interact-text"></span></button>
+    <div class="local-map"><canvas id="radar" width="150" height="150" aria-label="Local area map"></canvas><span id="settlement-label"></span></div>
+  </div>
+  <div class="touch" aria-label="Touch controls"><div class="dpad"><button data-key="ArrowUp" aria-label="Walk forward">▲</button><button data-key="ArrowLeft" aria-label="Walk left">◀</button><button data-key="ArrowDown" aria-label="Walk backward">▼</button><button data-key="ArrowRight" aria-label="Walk right">▶</button></div><button id="jump" aria-label="Jump">Jump</button></div>
+  <div id="toast" role="status"></div>
+  <dialog id="atlas">
+    <form method="dialog"><button class="close" aria-label="Close atlas">×</button></form>
+    <p class="eyebrow">PLANETARY CHART</p><h2>World Atlas</h2>
+    <p class="intro">Choose a settlement to travel there. The chart uses an Earth-sized globe with a radius of 6,371 km.</p>
+    <div class="atlas-content"><canvas id="globe" width="520" height="315" aria-label="Globe centered on the selected destination"></canvas><div id="destinations"></div></div>
+  </dialog>
+  <dialog id="journal">
+    <form method="dialog"><button class="close" aria-label="Close journal">×</button></form>
+    <p class="eyebrow">WILDLIFE &amp; LEGEND</p><h2>Field Journal</h2>
+    <p class="intro" id="journal-intro"></p><div id="entries"></div>
+    <h3>Hidden waterfalls</h3><div id="landmarks"></div>
+  </dialog>
+  <dialog id="wardrobe">
+    <form method="dialog"><button class="close" aria-label="Close wardrobe">×</button></form>
+    <p class="eyebrow">CLOTHING</p><h2>Wardrobe</h2>
+    <p class="intro">Collect an outfit from the clothier in each settlement. Wear any outfit you’ve collected.</p>
+    <div id="outfits"></div>
+  </dialog>
+  <div id="error" hidden role="alert">Windward Atlas needs WebGL. Enable hardware acceleration or open this file in a browser with WebGL support.</div>
+</main>
+</body>
+</html>
