@@ -250,6 +250,14 @@
       this.publish('h/' + this.id, Object.assign({ t: 'h' }, ev));
     }
 
+    sendMatchEnd(ev) {
+      this.publish('e/' + this.id, Object.assign({ t: 'end' }, ev));
+    }
+
+    sendCubeShare(ev) {
+      this.publish('c/' + this.id, Object.assign({ t: 'cube' }, ev));
+    }
+
     sendBye() {
       this.publish('s/' + this.id, { t: 'bye' });
     }
@@ -276,6 +284,10 @@
         if (this.handlers.onPeerFire) this.handlers.onPeerFire(msg);
       } else if (msg.t === 'h') {
         if (msg.to === this.id && this.handlers.onPeerHit) this.handlers.onPeerHit(msg);
+      } else if (msg.t === 'end') {
+        if (this.handlers.onPeerMatchEnd) this.handlers.onPeerMatchEnd(msg);
+      } else if (msg.t === 'cube') {
+        if (this.handlers.onPeerCubeShare) this.handlers.onPeerCubeShare(msg);
       }
     }
 

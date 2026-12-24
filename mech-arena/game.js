@@ -262,6 +262,8 @@
         onPeerState: (p) => this.handleRemotePeerState(p),
         onPeerFire: (ev) => this.handleRemotePeerFire(ev),
         onPeerHit: (ev) => this.handleRemotePeerHit(ev),
+        onPeerMatchEnd: (ev) => this.handleRemoteMatchEnd(ev),
+        onPeerCubeShare: (ev) => this.handleRemoteCubeShare(ev),
         onPeerLeave: (id, old) => {
           this.remoteMechs.delete(id);
           this.updateOnlineBadges();
@@ -295,6 +297,76 @@
 
     getRemoteTeamForMode(peerId) {
       return (this.mode === 'showdown' || this.mode === 'testrange') ? ('live_' + peerId) : 'blue';
+    }
+
+    hasLiveDuoPartner() {
+      if (this.remoteMechs) {
+        for (const rm of this.remoteMechs.values()) {
+          if (rm.mode === 'duo_showdown') return true;
+        }
+      }
+      if (this.net && this.net.peers) {
+        for (const p of this.net.peers.values()) {
+          if (p.sc === 'arena' && p.md === 'duo_showdown') return true;
+        }
+      }
+      return false;
+    }
+
+    syncDuoAiPartner() {
+      if (this.mode !== 'duo_showdown' || !this.mechs) return;
+      if (this.hasLiveDuoPartner()) {
+        const before = this.mechs.length;
+        this.mechs = this.mechs.filter((m) => m.id !== 'blue_partner');
+        if (this.mechs.length !== before && this.screen === 'arena') {
+          this.showBanner('★ LIVE DUO PARTNER CONNECTED — AI BOT DISMISSED!', '#38f2ff', 1.8);
+        }
+      }
+    }
+
+    getDuoBlueMate(excludeMech = null) {
+      if (this.mechs) {
+        for (const mm of this.mechs) {
+          if (mm !== excludeMech && mm.alive && mm.team === 'blue') return mm;
+        }
+      }
+      if (this.remoteMechs) {
+        for (const rm of this.remoteMechs.values()) {
+          if (rm !== excludeMech && rm.alive && rm.team === 'blue' && rm.mode === 'duo_showdown') return rm;
+        }
+      }
+      return null;
+    }
+
+    handleRemoteMatchEnd(ev) {
+      if (this.screen !== 'arena' || this.matchOver || this.countdownTimer > 0) return;
+      if ((this.matchElapsed || 0) < 1.5) return;
+      if (!ev || ev.md !== this.mode) return;
+      if (this.mode === 'showdown' || this.mode === 'testrange') return;
+
+      if (this.mode === 'duo_showdown') {
+        if (ev.win === 'blue') {
+          this.showdownPlace = ev.place || 1;
+          this.finishMatch('blue', true);
+        } else if (ev.win === 'red' && this.player && !this.player.alive) {
+          this.showdownPlace = ev.place || 3;
+          this.finishMatch('red', true);
+        }
+      } else if (ev.win === 'blue') {
+        this.finishMatch('blue', true);
+      }
+    }
+
+    handleRemoteCubeShare(ev) {
+      if (this.screen !== 'arena' || this.matchOver || this.mode !== 'duo_showdown') return;
+      if (!ev || ev.md !== 'duo_showdown' || !this.player || !this.player.alive) return;
+      const p = this.player;
+      p.powerCubes = (p.powerCubes || 0) + 1;
+      const bonusHp = Math.round(MECH_DEFS[p.mechId].hp * 0.14);
+      p.maxHp += bonusHp;
+      p.hp = Math.min(p.maxHp, p.hp + bonusHp + 45);
+      this.audio.coin();
+      this.addFloatText(p.x, p.y - 26, `PARTNER CELL ⚡${p.powerCubes}`, '#4ade80', 15);
     }
 
     handleRemotePeerState(p) {
@@ -379,6 +451,9 @@
         rm.powerCubes = Number(p.pc) || 0;
         rm.mode = p.md || rm.mode;
         rm.mapId = p.mp || rm.mapId;
+      }
+      if (this.mode === 'duo_showdown' && rm.mode === 'duo_showdown') {
+        this.syncDuoAiPartner();
       }
     }
 
@@ -982,6 +1057,7 @@
       this.updateRankBadges();
 
       this.matchTime = CFG.MATCH_TIME_SECONDS || 230;
+      this.matchElapsed = 0;
       this.matchOver = false;
       this.countdownTimer = silent ? 0 : 3.0;
       this.countdownGoTimer = 0;
@@ -1143,14 +1219,16 @@
           // DUO SHOWDOWN: 5 Teams of 2 Mechs (YOU + Partner on 'blue', plus 4 Rival Duo Teams!)
           this.player.x = cx - rx; this.player.y = cy - 42;
           resolveCircleWalls(this.player, MECH_DEFS[this.player.mechId].radius + 6, this.map);
-          const pTpl = shuffled[0];
-          const partner = this.createMechEntity({
-            id: 'blue_partner', callsign: BLUE_NAMES[0], team: 'blue', isPlayer: false,
-            mechId: pTpl.mechId, leftWeapon: pTpl.l, rightWeapon: pTpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: 1,
-          });
-          partner.x = cx - rx + 24; partner.y = cy + 42;
-          resolveCircleWalls(partner, MECH_DEFS[partner.mechId].radius + 6, this.map);
-          this.mechs.push(partner);
+          if (!this.hasLiveDuoPartner()) {
+            const pTpl = shuffled[0];
+            const partner = this.createMechEntity({
+              id: 'blue_partner', callsign: BLUE_NAMES[0], team: 'blue', isPlayer: false,
+              mechId: pTpl.mechId, leftWeapon: pTpl.l, rightWeapon: pTpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: 1,
+            });
+            partner.x = cx - rx + 24; partner.y = cy + 42;
+            resolveCircleWalls(partner, MECH_DEFS[partner.mechId].radius + 6, this.map);
+            this.mechs.push(partner);
+          }
 
           for (let t = 0; t < 4; t++) {
             const ang = ((t + 1) / 5) * Math.PI * 2;
@@ -3842,8 +3920,10 @@
               return;
             }
           } else {
-            // DUO SHOWDOWN: Check if victim's teammate is still alive for 12s Duo Respawn!
-            const mateAlive = this.mechs.some((mm) => mm.alive && mm.team === victim.team);
+            // DUO SHOWDOWN: Check if victim's teammate (AI or live human!) is still alive for 12s Duo Respawn!
+            const mateAlive = victim.team === 'blue'
+              ? !!this.getDuoBlueMate(victim)
+              : this.mechs.some((mm) => mm.alive && mm.team === victim.team);
             if (mateAlive) {
               victim.respawnTimer = 12.0; // Respawns on partner after 12s if partner survives!
               if (victim.isPlayer) {
@@ -3858,6 +3938,7 @@
                 if (mm.team === victim.team) mm.respawnTimer = 9999;
               }
               const aliveTeams = new Set(this.mechs.filter((mm) => mm.alive).map((mm) => mm.team));
+              if (this.getDuoBlueMate(null)) aliveTeams.add('blue');
               if (victim.team === 'blue') {
                 this.showdownPlace = aliveTeams.size + 1;
                 this.finishMatch(this.showdownPlace <= 2 ? 'blue' : 'red');
@@ -3935,7 +4016,7 @@
       }
     }
 
-    finishMatch(winnerTeam) {
+    finishMatch(winnerTeam, fromRemote = false) {
       if (this.matchOver) return;
       this.matchOver = true;
       this.audio.stopBattleMusic();
@@ -3948,6 +4029,17 @@
         : isDuo
           ? (this.showdownPlace || Math.max(1, aliveTeamsCount))
           : null;
+      if (!fromRemote && this.net && this.screen === 'arena' && !isSolo && this.mode !== 'testrange') {
+        if (winnerTeam === 'blue' || isDuo) {
+          this.net.sendMatchEnd({
+            md: this.mode,
+            mp: this.mapId,
+            win: winnerTeam,
+            place: place,
+            by: this.playerName || 'PILOT',
+          });
+        }
+      }
       const isBoss = this.mode === 'boss_raid';
       const isSurv = this.mode === 'survival';
       const isPayload = this.mode === 'payload';
@@ -4674,6 +4766,7 @@
       if (this.countdownGoTimer > 0) {
         this.countdownGoTimer = Math.max(0, this.countdownGoTimer - dt);
       }
+      this.matchElapsed = (this.matchElapsed || 0) + dt;
 
       if (this.mode !== 'testrange' && this.mode !== 'survival') {
         this.matchTime = Math.max(0, this.matchTime - dt);
@@ -4689,7 +4782,7 @@
             this.showdownPlace = this.player.alive ? 1 : this.mechs.filter((m) => m.alive).length + 1;
             blueWon = this.showdownPlace <= 4;
           } else if (this.mode === 'duo_showdown') {
-            const blueAlive = this.mechs.some((m) => m.alive && m.team === 'blue');
+            const blueAlive = !!this.getDuoBlueMate(null);
             this.showdownPlace = blueAlive ? 1 : new Set(this.mechs.filter((m) => m.alive).map((m) => m.team)).size + 1;
             blueWon = this.showdownPlace <= 2;
           }
@@ -4746,7 +4839,9 @@
           if (this.mode === 'showdown') continue; // Solo Showdown: No Respawns!
           if (this.mode === 'survival' && m.team === 'red') continue; // Survival Wave enemies don't respawn mid-wave!
           if (this.mode === 'duo_showdown') {
-            const mate = this.mechs.find((mm) => mm.alive && mm.team === m.team);
+            const mate = m.team === 'blue'
+              ? this.getDuoBlueMate(m)
+              : this.mechs.find((mm) => mm.alive && mm.team === m.team);
             if (!mate || m.respawnTimer > 900) continue; // Duo eliminated!
             m.respawnTimer -= dt;
             if (m.respawnTimer <= 0) {
@@ -5279,6 +5374,9 @@
               if (rec.isPlayer) {
                 this.audio.coin();
                 this.addFloatText(rec.x, rec.y - 26, `CORE CELL ⚡${rec.powerCubes}`, '#4ade80', 15);
+                if (this.mode === 'duo_showdown' && this.net && this.hasLiveDuoPartner()) {
+                  this.net.sendCubeShare({ md: 'duo_showdown' });
+                }
               }
             }
             this.powerCubes.splice(ci, 1);
@@ -5871,9 +5969,9 @@
       }
       if (kfDirty) this.renderKillFeed();
 
-      // Smooth Camera with Slight Mouse Look-Ahead (Follows Duo Partner while awaiting Duo Respawn!)
+      // Smooth Camera with Slight Mouse Look-Ahead (Follows Duo Partner — AI or Live Human — while awaiting Duo Respawn!)
       const duoSpec = (!this.player.alive && this.mode === 'duo_showdown')
-        ? this.mechs.find((mm) => mm.alive && mm.team === 'blue')
+        ? this.getDuoBlueMate(this.player)
         : null;
       const camTarget = duoSpec || this.player;
       const lookX = this.player.alive ? (this.mouse.x - this.viewW * 0.5) * 0.16 : 0;
