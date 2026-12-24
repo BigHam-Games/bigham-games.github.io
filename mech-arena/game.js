@@ -3271,11 +3271,11 @@
         if (this.muzzleFlashes.length > 36) this.muzzleFlashes.shift();
       }
 
-      if (this.gfxMode !== 'eco' && (w.kind === 'missile' || w.kind === 'rpg' || w.kind === 'mortar' || w.kind === 'cryo')) {
+      if (this.gfxMode !== 'eco' && (w.kind === 'missile' || w.kind === 'rpg' || w.kind === 'mortar' || w.kind === 'cryo' || w.kind === 'helix' || w.kind === 'storm' || w.kind === 'nade' || w.kind === 'voltaic' || w.kind === 'cryo_rpg' || w.kind === 'gemini' || w.kind === 'savant' || w.kind === 'scorpion_rack' || w.kind === 'meteor')) {
         this.spawnSmoke(sx, sy, 2, 7, 32);
       }
-      // Eject spinning brass shell casings on kinetic / shotgun / minigun fire!
-      if (this.gfxMode !== 'eco' && (w.kind === 'kinetic' || w.kind === 'shotgun' || w.kind === 'minigun')) {
+      // Eject spinning brass shell casings on kinetic / shotgun / minigun / carbine / chaingun fire!
+      if (this.gfxMode !== 'eco' && (w.kind === 'kinetic' || w.kind === 'shotgun' || w.kind === 'minigun' || w.kind === 'chaingun' || w.kind === 'carbine' || w.kind === 'strikeback' || w.kind === 'frag')) {
         const cAng = ang + sideSign * (Math.PI * 0.55) + (Math.random() - 0.5) * 0.4;
         this.particles.push({
           x: sx, y: sy,

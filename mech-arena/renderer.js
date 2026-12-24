@@ -3750,160 +3750,608 @@
     const ang = Math.atan2(pr.vy, pr.vx);
     const col = pr.color || '#38f2ff';
     const r = pr.radius || 4;
+    const stepDist = Math.hypot(pr.x - pr.prevX, pr.y - pr.prevY);
 
+    // 1. SPINNING SAWBLADES & MAGNETIC CHAKRAM DISCS (Sawblade Pod, Shred-Shot)
     if (k === 'disc' || k === 'ripper') {
-      // Spinning Razor Energy Chakram / Sawblade Disc!
       ctx.save();
       ctx.translate(pr.x, pr.y);
-      ctx.rotate(elapsed * 26);
+      ctx.rotate(elapsed * (k === 'ripper' ? 32 : 24));
       const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.5);
       rg.addColorStop(0, '#ffffff');
       rg.addColorStop(0.45, col);
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg;
       ctx.beginPath(); ctx.arc(0, 0, r * 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = col; ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      for (let t = 0; t < 8; t++) {
-        const a1 = (t / 8) * Math.PI * 2;
-        const a2 = a1 + 0.36;
-        ctx.moveTo(Math.cos(a1) * (r * 0.7), Math.sin(a1) * (r * 0.7));
-        ctx.lineTo(Math.cos(a2) * (r * 1.9), Math.sin(a2) * (r * 1.9));
+      if (k === 'ripper') {
+        // Aggressive serrated circular-saw blade!
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const teeth = 10;
+        for (let t = 0; t < teeth; t++) {
+          const a1 = (t / teeth) * Math.PI * 2;
+          const a2 = a1 + 0.24;
+          const a3 = a1 + (Math.PI * 2) / teeth;
+          if (t === 0) ctx.moveTo(Math.cos(a1) * r * 1.05, Math.sin(a1) * r * 1.05);
+          ctx.lineTo(Math.cos(a2) * r * 2.05, Math.sin(a2) * r * 2.05);
+          ctx.lineTo(Math.cos(a3) * r * 1.05, Math.sin(a3) * r * 1.05);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Sleek glowing magnetic energy chakram ring!
+        ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+        for (let t = 0; t < 4; t++) {
+          const a1 = (t / 4) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.75, a1, a1 + 0.65);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       return;
     }
 
-    if (k === 'missile' || k === 'rpg' || k === 'mortar' || k === 'cryo' || k === 'helix' || k === 'storm' || k === 'nade' || k === 'gemini' || k === 'savant' || k === 'scorpion_rack' || k === 'meteor' || k === 'cryo_rpg' || k === 'tail' || k === 'quad' || k === 'titan') {
-      // Shaped Warhead Missile / Siege Shell with Swept Fins & Blazing Rocket Exhaust Cone!
+    // 2. BOOMERANG CRESCENT ENERGY SCYTHES (Revoker / Boomerang Arc)
+    if (k === 'revoker') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang + Math.sin(elapsed * 28 + pr.x * 0.04) * 0.55);
+      const R = r * 2.35;
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, R * 1.35);
+      g.addColorStop(0, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, R * 1.35, 0, Math.PI * 2); ctx.fill();
+      // Swept glowing crescent blade!
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, -1.25, 1.25, false);
+      ctx.arc(-R * 0.42, 0, R * 0.88, 1.05, -1.05, true);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.94, -1.1, 1.1, false);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // 3. GUIDED / HOMING SMART MISSILES (Sky-Seeker, Frost-Seeker, Spiral Swarm, Twin-Sting, Smart-Lock, Venom-Pod, Tail)
+    if (k === 'missile' || k === 'cryo' || k === 'helix' || k === 'gemini' || k === 'savant' || k === 'scorpion_rack' || k === 'tail') {
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(ang);
-      const len = Math.max(13, r * 2.4);
-      const w = Math.max(3.6, r * 0.72);
-      // Blazing thruster exhaust flame cone
-      const fLen = len * (1.2 + 0.35 * Math.sin(elapsed * 55 + pr.x));
-      const fg = ctx.createLinearGradient(-len * 0.4, 0, -len * 0.4 - fLen, 0);
-      fg.addColorStop(0, '#ffffff');
-      fg.addColorStop(0.32, '#fde047');
-      fg.addColorStop(0.7, col);
-      fg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = fg;
+      const len = Math.max(15, r * 2.85);
+      const w = Math.max(2.9, r * 0.56);
+      // Wavy sinuous smart-homing contrail ribbon!
+      const tailLen = len * 1.65;
+      const phase = elapsed * 36 + (pr.x + pr.y) * 0.08;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w * 1.15;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-len * 0.35, -w * 0.9);
-      ctx.lineTo(-len * 0.35 - fLen, 0);
-      ctx.lineTo(-len * 0.35, w * 0.9);
-      ctx.closePath(); ctx.fill();
-      // Swept tail stabilizer fins
+      ctx.moveTo(-len * 0.42, 0);
+      for (let s = 1; s <= 5; s++) {
+        const f = s / 5;
+        const wy = Math.sin(phase - f * 5.2) * (w * 1.15 * f);
+        ctx.lineTo(-len * 0.42 - tailLen * f, wy);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = w * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.42, 0);
+      ctx.lineTo(-len * 0.42 - tailLen * 0.42, Math.sin(phase - 1.8) * w * 0.45);
+      ctx.stroke();
+      // Swept rear delta fins + forward canard steering fins!
       ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.moveTo(-len * 0.45, -w * 1.85); ctx.lineTo(len * 0.05, -w * 0.6); ctx.lineTo(-len * 0.45, -w * 0.4);
-      ctx.moveTo(-len * 0.45, w * 1.85); ctx.lineTo(len * 0.05, w * 0.6); ctx.lineTo(-len * 0.45, w * 0.4);
+      ctx.moveTo(-len * 0.46, -w * 2.1); ctx.lineTo(-len * 0.05, -w * 0.55); ctx.lineTo(-len * 0.46, -w * 0.45);
+      ctx.moveTo(-len * 0.46, w * 2.1); ctx.lineTo(-len * 0.05, w * 0.55); ctx.lineTo(-len * 0.46, w * 0.45);
+      // Forward steering canards
+      ctx.moveTo(len * 0.16, -w * 1.35); ctx.lineTo(len * 0.34, -w * 0.45); ctx.lineTo(len * 0.16, -w * 0.45);
+      ctx.moveTo(len * 0.16, w * 1.35); ctx.lineTo(len * 0.34, w * 0.45); ctx.lineTo(len * 0.16, w * 0.45);
       ctx.fill();
-      // Metallic warhead body + glowing nosecone
-      ctx.fillStyle = '#e2e8f0';
+      // Sleek needle fuselage
+      ctx.fillStyle = k === 'cryo' ? '#e0f2fe' : k === 'scorpion_rack' ? '#1e293b' : '#f1f5f9';
       ctx.beginPath();
-      ctx.moveTo(len * 0.65, 0);
-      ctx.lineTo(len * 0.15, -w);
-      ctx.lineTo(-len * 0.42, -w * 0.8);
-      ctx.lineTo(-len * 0.42, w * 0.8);
-      ctx.lineTo(len * 0.15, w);
+      ctx.moveTo(len * 0.72, 0);
+      ctx.lineTo(len * 0.24, -w * 0.92);
+      ctx.lineTo(-len * 0.46, -w * 0.72);
+      ctx.lineTo(-len * 0.46, w * 0.72);
+      ctx.lineTo(len * 0.24, w * 0.92);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(len * 0.35, 0, w * 0.75, 0, Math.PI * 2); ctx.fill();
+      // Glowing telemetry band + pulsing target-lock nose sensor eye!
+      ctx.fillStyle = col;
+      ctx.fillRect(-len * 0.08, -w * 0.85, len * 0.18, w * 1.7);
+      const blink = 0.55 + 0.45 * Math.sin(elapsed * 30);
+      ctx.fillStyle = blink > 0.7 ? '#ffffff' : col;
+      ctx.beginPath(); ctx.arc(len * 0.52, 0, w * 0.65, 0, Math.PI * 2); ctx.fill();
+      // Holographic lock ring on Savant / Frost diamond aura on Cryo
+      if (k === 'savant') {
+        ctx.strokeStyle = '#38f2ff'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(len * 0.08, 0, w * 0.7, w * 2.1, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (k === 'cryo') {
+        ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(len * 0.78, 0); ctx.lineTo(len * 0.25, -w * 1.5); ctx.lineTo(len * 0.25, w * 1.5); ctx.closePath(); ctx.stroke();
+      }
       ctx.restore();
       return;
     }
 
-    if (k === 'arc' || k === 'voltaic' || k === 'graviton') {
-      // Crackling Plasma / Singularity Orb with Jagged Energy Filaments!
+    // 4. DUMBFIRE HEAVY ROCKETS / SALVO MISSILES (Salvo Pod, Thunder Salvo, Shock Rocket, Glacier Lobber)
+    if (k === 'rpg' || k === 'storm' || k === 'voltaic' || k === 'cryo_rpg') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const len = Math.max(14, r * 2.45);
+      const w = Math.max(4.0, r * 0.74);
+      // Roaring multi-layered rocket exhaust cone!
+      const fLen = len * (1.35 + 0.4 * Math.sin(elapsed * 60 + pr.x));
+      const fg = ctx.createLinearGradient(-len * 0.42, 0, -len * 0.42 - fLen, 0);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.28, k === 'cryo_rpg' ? '#bae6fd' : '#fde047');
+      fg.addColorStop(0.68, col);
+      fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.42, -w * 1.05);
+      ctx.lineTo(-len * 0.42 - fLen, 0);
+      ctx.lineTo(-len * 0.42, w * 1.05);
+      ctx.closePath(); ctx.fill();
+      // Chunky boxy stabilizer fins
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-len * 0.48, -w * 1.75, len * 0.34, w * 3.5);
+      // Thick steel rocket tube
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-len * 0.44, -w * 0.88, len * 0.68, w * 1.76);
+      // Bold hazard band stripe
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-len * 0.08, -w * 0.88, len * 0.14, w * 1.76);
+      // Bulbous colored high-explosive warhead cone
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.68, 0);
+      ctx.quadraticCurveTo(len * 0.45, -w * 1.05, len * 0.22, -w * 0.95);
+      ctx.lineTo(len * 0.22, w * 0.95);
+      ctx.quadraticCurveTo(len * 0.45, w * 1.05, len * 0.68, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(len * 0.44, 0, w * 0.42, 0, Math.PI * 2); ctx.fill();
+      // Elemental flair for Shock Rocket / Thunder Salvo / Glacier Lobber
+      if (k === 'voltaic') {
+        ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-len * 0.3, -w * 1.3); ctx.lineTo(0, w * 1.3); ctx.lineTo(len * 0.35, -w * 1.1);
+        ctx.stroke();
+      } else if (k === 'storm') {
+        ctx.fillStyle = '#38f2ff';
+        ctx.fillRect(-len * 0.32, -w * 1.5, len * 0.36, w * 0.45);
+        ctx.fillRect(-len * 0.32, w * 1.05, len * 0.36, w * 0.45);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 5. LOBBED PLASMA GRENADES (Blast Lobber)
+    if (k === 'nade') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.1);
+      rg.addColorStop(0, col);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(elapsed * 14 + pr.x * 0.03);
+      // Armored spherical ribbed grenade body
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Glowing equatorial blast band + fuse cap
+      ctx.fillStyle = col;
+      ctx.fillRect(-r * 1.15, -r * 0.32, r * 2.3, r * 0.64);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-r * 0.38, -r * 1.48, r * 0.76, r * 0.42);
+      ctx.fillStyle = Math.sin(elapsed * 32) > 0 ? '#ffffff' : '#ef4444';
+      ctx.beginPath(); ctx.arc(0, -r * 1.48, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 6. HEAVY ARTILLERY MORTARS, METEOR BOMBS & SIEGE SHELLS (Sky-Howitzer, Comet Artillery, Apex Siege, Quad Cannon)
+    if (k === 'mortar' || k === 'meteor' || k === 'titan' || k === 'quad') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const isSiege = k === 'titan' || k === 'quad';
+      const len = Math.max(18, r * 2.5);
+      const w = Math.max(6.2, r * 0.92);
+      // Fiery comet / shock-aura wake
+      const fLen = len * (1.5 + 0.3 * Math.sin(elapsed * 45));
+      const fg = ctx.createLinearGradient(len * 0.2, 0, -fLen, 0);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.25, '#fde047');
+      fg.addColorStop(0.62, col);
+      fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.1, -w * 1.35);
+      ctx.lineTo(-fLen, 0);
+      ctx.lineTo(len * 0.1, w * 1.35);
+      ctx.closePath(); ctx.fill();
+      // Stubby tail stabilizer ring + heavy teardrop bomb casing
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-len * 0.62, -w * 1.15, len * 0.26, w * 2.3);
+      ctx.fillStyle = isSiege ? '#1e293b' : '#27303f';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.65, 0);
+      ctx.quadraticCurveTo(len * 0.42, -w * 1.18, -len * 0.15, -w * 0.95);
+      ctx.lineTo(-len * 0.5, -w * 0.55);
+      ctx.lineTo(-len * 0.5, w * 0.55);
+      ctx.lineTo(-len * 0.15, w * 0.95);
+      ctx.quadraticCurveTo(len * 0.42, w * 1.18, len * 0.65, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Glowing molten payload core + bow shock cone on siege shells
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(len * 0.15, 0, w * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(len * 0.24, 0, w * 0.28, 0, Math.PI * 2); ctx.fill();
+      if (isSiege) {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(len * 0.35, 0, w * 1.25, -0.95, 0.95); ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 7. COLOSSAL PLASMA DISRUPTOR ORBS (Orb-Breaker)
+    if (k === 'disruptor') {
       ctx.save();
       ctx.translate(pr.x, pr.y);
       const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.8);
-      g.addColorStop(0, k === 'graviton' ? '#1e0836' : '#ffffff');
-      g.addColorStop(0.45, col);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.38, col);
+      g.addColorStop(0.75, 'rgba(168,85,247,0.35)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(0, 0, r * 2.8, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.7;
-      for (let z = 0; z < 3; z++) {
-        const za = elapsed * 24 + z * 2.1 + pr.x * 0.05;
+      // Twin counter-rotating tilted plasma halos
+      ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 2.0;
+      ctx.save(); ctx.rotate(elapsed * 9);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.85, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.save(); ctx.rotate(-elapsed * 11 + 1.1);
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.85, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 8. ARMED HEXAGONAL ENERGY MINE PODS (Sticky-Mine Gun)
+    if (k === 'podgun') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(elapsed * 12);
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.2);
+      g.addColorStop(0, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      // 3 protruding metallic prongs
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.2;
+      for (let i = 0; i < 3; i++) {
+        const pa = (i / 3) * Math.PI * 2;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(za) * r * 1.4, Math.sin(za) * r * 1.4);
-        ctx.lineTo(Math.cos(za + 0.55) * r * 2.3, Math.sin(za + 0.55) * r * 2.3);
+        ctx.lineTo(Math.cos(pa) * r * 1.75, Math.sin(pa) * r * 1.75);
+        ctx.stroke();
+      }
+      // Hexagonal armored pod body
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ha = (i / 6) * Math.PI * 2;
+        const hx = Math.cos(ha) * r * 1.15, hy = Math.sin(ha) * r * 1.15;
+        if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = Math.sin(elapsed * 28) > 0 ? '#ffffff' : col;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 9. GRAVITY SINGULARITY BLACK-HOLE ORBS (Crush Beam)
+    if (k === 'graviton') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      const g = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.9);
+      g.addColorStop(0, '#090212');
+      g.addColorStop(0.45, '#581c87');
+      g.addColorStop(0.72, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 2.9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 1.6;
+      for (let z = 0; z < 3; z++) {
+        const za = -elapsed * 18 + z * (Math.PI * 2 / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.55, za, za + 1.1);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#05010a';
+      ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // 10. JAGGED CHAIN-LIGHTNING BOLTS (Tesla Whip)
+    if (k === 'arc') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const len = Math.max(26, stepDist * 1.25);
+      const seed = Math.floor(elapsed * 35) + pr.x * 0.13;
+      const pts = [[r * 1.4, 0]];
+      for (let i = 1; i <= 4; i++) {
+        const px = r * 1.4 - (len * i) / 4;
+        const py = Math.sin(seed * 3.1 + i * 2.7) * r * 1.65;
+        pts.push([px, py]);
+      }
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = col; ctx.lineWidth = r * 1.3;
+      ctx.beginPath(); pts.forEach(([x, y], idx) => idx ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = r * 0.48;
+      ctx.beginPath(); pts.forEach(([x, y], idx) => idx ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // 11. SNIPER / RAILGUN / GAUSS / ION HYPER-VELOCITY LANCES (Piercer Rail, Mag-Sniper, Hyper-Rail, Phase Sniper, Quad-Burst, Coil Sniper, Nova-Lance, Ion Pod)
+    if (pr.pierce || k === 'rail' || k === 'rail16' || k === 'em' || k === 'quantum' || k === 'tetra' || k === 'gauss' || k === 'raillance' || k === 'ion') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const len = Math.max(42, stepDist * 1.45);
+      const lg = ctx.createLinearGradient(14, 0, -len, 0);
+      lg.addColorStop(0, '#ffffff');
+      lg.addColorStop(0.22, col);
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(15, 0); ctx.lineTo(-len * 0.16, -r * 1.15); ctx.lineTo(-len, 0); ctx.lineTo(-len * 0.16, r * 1.15);
+      ctx.closePath(); ctx.fill();
+      // Razor-sharp white-hot core lance
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(14, 0); ctx.lineTo(-len * 0.55, -r * 0.36); ctx.lineTo(-len * 0.85, 0); ctx.lineTo(-len * 0.55, r * 0.36);
+      ctx.closePath(); ctx.fill();
+      // Twin perpendicular Mach shock-rings along wake!
+      ctx.strokeStyle = col; ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.ellipse(-4, 0, 2.8, r * 1.85, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath(); ctx.ellipse(-18, 0, 2.2, r * 1.35, 0, 0, Math.PI * 2); ctx.stroke();
+      // Electromagnetic sine-coil helix on Mag-Sniper & Coil Sniper
+      if (k === 'em' || k === 'gauss') {
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (let s = 0; s <= 6; s++) {
+          const sx = 6 - (len * 0.75 * s) / 6;
+          const sy = Math.sin(s * 2.1 + elapsed * 32) * r * 1.1;
+          if (s === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        }
         ctx.stroke();
       }
       ctx.restore();
       return;
     }
 
-    if (pr.pierce || k === 'rail' || k === 'rail16' || k === 'em' || k === 'quantum' || k === 'tetra' || k === 'gauss' || k === 'raillance' || k === 'ion') {
-      // Hyper-Velocity Railgun / Ion Lance Spear + Shock Ring!
+    // 12. CONTINUOUS THERMAL & CRYO LASER BEAMS (Heat Ray, Freeze Ray)
+    if (k === 'beam' || k === 'stasis') {
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(ang);
-      const len = Math.max(36, Math.hypot(pr.x - pr.prevX, pr.y - pr.prevY) * 1.35);
-      const lg = ctx.createLinearGradient(10, 0, -len, 0);
-      lg.addColorStop(0, '#ffffff');
-      lg.addColorStop(0.25, col);
-      lg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.moveTo(12, 0); ctx.lineTo(-len * 0.2, -r * 1.25); ctx.lineTo(-len, 0); ctx.lineTo(-len * 0.2, r * 1.25);
-      ctx.closePath(); ctx.fill();
+      const len = Math.max(30, stepDist * 1.35);
+      const bg = ctx.createLinearGradient(r * 2, 0, -len, 0);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.3, col);
+      bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(-len, -r * 0.85, len + r * 2, r * 1.7);
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(11, 0); ctx.lineTo(-len * 0.45, -r * 0.42); ctx.lineTo(-len * 0.72, 0); ctx.lineTo(-len * 0.45, r * 0.42);
-      ctx.closePath(); ctx.fill();
-      // Mach shock-ring perpendicular to lance!
-      ctx.strokeStyle = col; ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.ellipse(-4, 0, 3.2, r * 1.75, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillRect(-len * 0.8, -r * 0.34, len * 0.8 + r * 1.8, r * 0.68);
+      if (k === 'stasis') {
+        // Sparkling diamond frost crystals flanking cryo beam
+        ctx.fillStyle = '#e0f2fe';
+        const d = r * 1.35;
+        ctx.beginPath(); ctx.moveTo(0, -d); ctx.lineTo(3, -d - 3); ctx.lineTo(6, -d); ctx.lineTo(3, -d + 3); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-10, d); ctx.lineTo(-7, d - 3); ctx.lineTo(-4, d); ctx.lineTo(-7, d + 3); ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
       return;
     }
 
-    if (k === 'plasma' || k === 'beam' || k === 'stasis' || k === 'podgun' || k === 'fusion' || k === 'disruptor') {
-      // Superheated Diamond-Tipped Energy Bolt!
+    // 13. PLASMA & SOLAR FUSION BOLTS (Ion Blaster, Star-Core Cannon)
+    if (k === 'plasma' || k === 'fusion') {
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(ang);
-      const len = Math.max(20, r * 4.4);
-      const g = ctx.createLinearGradient(r * 1.5, 0, -len, 0);
+      const len = Math.max(20, r * 4.2);
+      const g = ctx.createLinearGradient(r * 1.8, 0, -len, 0);
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.35, col);
+      g.addColorStop(0.32, col);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(r * 2.2, 0); ctx.lineTo(0, -r * 1.25); ctx.lineTo(-len, 0); ctx.lineTo(0, r * 1.25);
+      ctx.arc(r * 0.6, 0, r * 1.25, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.lineTo(-len, 0);
       ctx.closePath(); ctx.fill();
+      // Orbiting concentric plasma pulse rings
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(-r * 0.6, 0, r * 0.45, r * 1.35, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.ellipse(r * 0.4, 0, r * 1.15, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.65, 0, r * 0.68, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       return;
     }
 
-    // Tapered High-Velocity Kinetic / Autocannon / Shotgun / Pulse Tracer Slug!
+    // 14. MINIGUN & CHAINGUN ROTARY BULLETS (Rotary Shredder, Gatling-X)
+    if (k === 'minigun' || k === 'chaingun') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const tLen = Math.max(20, stepDist * 1.35);
+      // Narrow razor-fast tracer streak
+      const tg = ctx.createLinearGradient(4, 0, -tLen, 0);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.22, col);
+      tg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.strokeStyle = tg;
+      ctx.lineWidth = Math.max(2.0, r * 0.65);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-tLen, 0); ctx.stroke();
+      // Crisp pointed brass/steel minigun bullet slug!
+      const bw = Math.max(2.1, r * 0.58);
+      ctx.fillStyle = k === 'minigun' ? '#eab308' : '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(8.5, 0);
+      ctx.lineTo(3.5, -bw);
+      ctx.lineTo(-3.5, -bw);
+      ctx.lineTo(-3.5, bw);
+      ctx.lineTo(3.5, bw);
+      ctx.closePath(); ctx.fill();
+      // Incandescent bullet tip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(4.5, -bw * 0.65); ctx.lineTo(4.5, bw * 0.65); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // 15. CLOSE-QUARTERS SCATTER AMMO (Shotgun Buckshot, Flak Shards, Ember Magma, Flechettes, Volt Pellets)
+    if (k === 'shotgun' || k === 'frag' || k === 'ember' || k === 'repeater' || k === 'stormbreaker') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      if (k === 'frag') {
+        // Spinning jagged metallic shrapnel shard!
+        ctx.rotate(elapsed * 22 + pr.x);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(r * 1.9, 0); ctx.lineTo(-r * 0.9, -r * 1.4); ctx.lineTo(-r * 1.5, r * 0.5); ctx.lineTo(0, r * 1.3);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (k === 'repeater') {
+        // Needle-thin aerodynamic cyan flechette dart with micro-fins!
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(r * 3.2, 0); ctx.lineTo(-r * 1.6, -r * 0.5); ctx.lineTo(-r * 2.8, -r * 1.25);
+        ctx.lineTo(-r * 2.1, 0);
+        ctx.lineTo(-r * 2.8, r * 1.25); ctx.lineTo(-r * 1.6, r * 0.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-r * 0.4, -r * 0.25, r * 2.8, r * 0.5);
+      } else if (k === 'ember') {
+        // Dripping molten magma globule!
+        const eg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, r * 2.2);
+        eg.addColorStop(0, '#ffffff');
+        eg.addColorStop(0.38, '#fb923c');
+        eg.addColorStop(0.75, '#dc2626');
+        eg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.ellipse(-r * 0.4, 0, r * 2.2, r * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (k === 'stormbreaker') {
+        // Electric-charged volt pellet with snapping mini-arcs!
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+        const j = Math.sin(elapsed * 45 + pr.x) * r * 1.6;
+        ctx.beginPath(); ctx.moveTo(-r * 2.4, -j * 0.6); ctx.lineTo(-r * 0.8, j * 0.5); ctx.lineTo(r * 1.2, 0); ctx.stroke();
+      } else {
+        // Hot brass shotgun buckshot sphere + short fiery cone wake!
+        const sg = ctx.createLinearGradient(r, 0, -r * 3.6, 0);
+        sg.addColorStop(0, col);
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.lineTo(-r * 3.6, 0); ctx.lineTo(0, r * 0.9); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(r * 0.3, -r * 0.2, r * 0.45, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 16. PULSE LASER BOLTS (Rapid Laser)
+    if (k === 'pulse') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(ang);
+      const len = Math.max(18, r * 5.0);
+      ctx.fillStyle = col;
+      ctx.fillRect(-len * 0.65, -r * 0.85, len, r * 1.7);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-len * 0.55, -r * 0.36, len * 0.88, r * 0.72);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.45, -r * 1.45); ctx.lineTo(len * 0.25, -r * 1.45);
+      ctx.moveTo(-len * 0.45, r * 1.45); ctx.lineTo(len * 0.25, r * 1.45);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // 17. ASSAULT RIFLE / CARBINE / BURST / VENOM / MELTDOWN ROUNDS (Twin Vulcan, Rifle-X, Counter-Blast, Fang-Burst, Meltdown Gun)
     ctx.save();
     ctx.translate(pr.x, pr.y);
     ctx.rotate(ang);
-    const tLen = Math.max(16, Math.hypot(pr.x - pr.prevX, pr.y - pr.prevY) * 1.25);
-    const tg = ctx.createLinearGradient(r * 1.2, 0, -tLen, 0);
+    const tLen = Math.max(17, stepDist * 1.25);
+    const tg = ctx.createLinearGradient(r * 1.3, 0, -tLen, 0);
     tg.addColorStop(0, '#ffffff');
     tg.addColorStop(0.28, col);
     tg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = tg;
     ctx.beginPath();
-    ctx.moveTo(r * 1.7, 0);
-    ctx.lineTo(0, -r * 0.95);
+    ctx.moveTo(r * 1.2, 0);
+    ctx.lineTo(-r * 0.6, -r * 0.85);
     ctx.lineTo(-tLen, 0);
-    ctx.lineTo(0, r * 0.95);
+    ctx.lineTo(-r * 0.6, r * 0.85);
     ctx.closePath(); ctx.fill();
+    // Pointed jacketed armor-piercing rifle round
+    const bw = Math.max(2.4, r * 0.68);
+    ctx.fillStyle = k === 'viper' ? '#22c55e' : k === 'overdriver' ? '#f97316' : '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(r * 2.25, 0);
+    ctx.lineTo(r * 0.7, -bw);
+    ctx.lineTo(-r * 1.15, -bw * 0.88);
+    ctx.lineTo(-r * 1.15, bw * 0.88);
+    ctx.lineTo(r * 0.7, bw);
+    ctx.closePath(); ctx.fill();
+    // Copper/steel crimp ring + glowing tip
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-r * 0.45, -bw * 0.88, r * 0.42, bw * 1.76);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.ellipse(r * 0.3, 0, r * 0.9, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r * 0.95, 0, r * 0.68, bw * 0.46, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
