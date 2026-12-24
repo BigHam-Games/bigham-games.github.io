@@ -269,7 +269,8 @@
         onPeerLeave: (id, old) => {
           this.remoteMechs.delete(id);
           this.updateOnlineBadges();
-          if (this.screen === 'arena' && old && old.sc === 'arena') {
+          if (this.mode === 'duo_showdown') this.syncDuoAiPartner();
+          if (this.screen === 'arena' && old && old.sc === 'arena' && old.md === this.mode) {
             this.showBanner(`${(old.n || 'PILOT').toUpperCase()} LEFT THE ARENA`, '#94a3b8', 1.4);
           }
         },
@@ -306,7 +307,7 @@
       const ids = [this.net.id];
       if (this.net.peers) {
         for (const [id, p] of this.net.peers.entries()) {
-          if (p && (p.sc === 'arena' || p.md === this.mode)) ids.push(id);
+          if (p && p.sc === 'arena' && p.md === this.mode && !p.mo) ids.push(id);
         }
       }
       ids.sort();
@@ -354,27 +355,34 @@
     }
 
     hasLiveDuoPartner() {
-      if (this.remoteMechs) {
-        for (const rm of this.remoteMechs.values()) {
-          if (rm.mode === 'duo_showdown') return true;
-        }
-      }
       if (this.net && this.net.peers) {
         for (const p of this.net.peers.values()) {
-          if (p.sc === 'arena' && p.md === 'duo_showdown') return true;
+          if (p && p.sc === 'arena' && p.md === 'duo_showdown' && !p.mo) return true;
         }
       }
       return false;
     }
 
     syncDuoAiPartner() {
-      if (this.mode !== 'duo_showdown' || !this.mechs) return;
-      if (this.hasLiveDuoPartner()) {
-        const before = this.mechs.length;
+      if (this.mode !== 'duo_showdown' || !this.mechs || this.matchOver) return;
+      const hasLive = this.hasLiveDuoPartner();
+      const hasBot = this.mechs.some((m) => m.id === 'blue_partner');
+      if (hasLive && hasBot) {
         this.mechs = this.mechs.filter((m) => m.id !== 'blue_partner');
-        if (this.mechs.length !== before && this.screen === 'arena') {
+        if (this.screen === 'arena') {
           this.showBanner('★ LIVE DUO PARTNER CONNECTED — AI BOT DISMISSED!', '#38f2ff', 1.8);
         }
+      } else if (!hasLive && !hasBot && this.player && this.map) {
+        const botLv = (this.aiProfile && this.aiProfile.botLv) || 1;
+        const partner = this.createMechEntity({
+          id: 'blue_partner', callsign: BLUE_NAMES[0], team: 'blue', isPlayer: false,
+          mechId: 'paragon', leftWeapon: 'autocannon', rightWeapon: 'plasma',
+          rank: botLv, botWeapLv: botLv, spawnIdx: 1,
+        });
+        partner.x = clamp(this.player.x + 36, 70, this.map.width - 70);
+        partner.y = clamp(this.player.y + 44, 70, this.map.height - 70);
+        resolveCircleWalls(partner, MECH_DEFS[partner.mechId].radius + 6, this.map);
+        this.mechs.push(partner);
       }
     }
 
@@ -386,7 +394,7 @@
       }
       if (this.remoteMechs) {
         for (const rm of this.remoteMechs.values()) {
-          if (rm !== excludeMech && rm.alive && rm.team === 'blue' && rm.mode === 'duo_showdown') return rm;
+          if (rm !== excludeMech && rm.alive && rm.team === 'blue' && rm.mode === 'duo_showdown' && !rm.matchOver) return rm;
         }
       }
       return null;
@@ -436,8 +444,9 @@
 
     handleRemotePeerState(p) {
       this.updateOnlineBadges();
-      if (p.sc !== 'arena') {
-        this.remoteMechs.delete(p.id);
+      if (p.sc !== 'arena' || (this.mode === 'duo_showdown' && p.md !== 'duo_showdown')) {
+        const had = this.remoteMechs.delete(p.id);
+        if (had && this.mode === 'duo_showdown') this.syncDuoAiPartner();
         return;
       }
       const mechId = MECH_DEFS[p.m] ? p.m : 'lancer';
@@ -484,6 +493,7 @@
           gems: Number(p.gm) || 0, powerCubes: Number(p.pc) || 0,
           mode: p.md || 'control',
           mapId: p.mp || '',
+          matchOver: !!p.mo,
         };
         this.remoteMechs.set(p.id, rm);
         if (this.screen === 'arena') {
@@ -516,8 +526,9 @@
         rm.powerCubes = Number(p.pc) || 0;
         rm.mode = p.md || rm.mode;
         rm.mapId = p.mp || rm.mapId;
+        rm.matchOver = !!p.mo;
       }
-      if (this.mode === 'duo_showdown' && rm.mode === 'duo_showdown') {
+      if (this.mode === 'duo_showdown') {
         this.syncDuoAiPartner();
       }
       this.separateLiveSpawnOverlap();
@@ -619,6 +630,7 @@
             gm: p.gems || 0,
             pc: p.powerCubes || 0,
             lv: p.rank || 1,
+            mo: this.matchOver ? 1 : 0,
             wi: this.matchOver ? this.lastWinSync : null,
           });
         } else {
@@ -1131,6 +1143,12 @@
       this.matchElapsed = 0;
       this.matchOver = false;
       this.lastWinSync = null;
+      // Remove any remote mechs from a different mode when entering Duo Mech Strike
+      if (this.mode === 'duo_showdown' && this.remoteMechs) {
+        for (const [rid, rm] of this.remoteMechs.entries()) {
+          if (rm.mode !== 'duo_showdown') this.remoteMechs.delete(rid);
+        }
+      }
       // Ignore any win tokens that were already finished on peers BEFORE this new match started
       if (this.net && this.net.peers && this.seenWinTokens) {
         for (const p of this.net.peers.values()) {
