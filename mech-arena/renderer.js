@@ -4582,6 +4582,66 @@
         ctx.fillStyle = k % 2 === 0 ? '#ecfccb' : col;
         ctx.beginPath(); ctx.arc(Math.cos(ba) * br, Math.sin(ba) * br, (3 + (k % 3) * 1.8) * a, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (fx.type === 'reviver_spark') {
+      // Reviver-9 Lasting Spot of Crackling Purple-Pink Electricity!
+      ctx.translate(fx.x, fx.y);
+      const fadeIn = clamp((fx.maxLife - fx.life) / 0.16, 0, 1);
+      const fadeOut = clamp(fx.life / 1.25, 0, 1);
+      const vis = fadeIn * fadeOut;
+      const rad = (fx.maxR || 48) * (0.94 + 0.08 * Math.sin(elapsed * 14 + (fx.seed || 0)));
+
+      // Soft glowing purple-pink electric puddle
+      const eg = ctx.createRadialGradient(0, 0, 2, 0, 0, rad);
+      eg.addColorStop(0, `rgba(255, 228, 250, ${(0.55 * vis).toFixed(3)})`);
+      eg.addColorStop(0.32, `rgba(244, 114, 182, ${(0.48 * vis).toFixed(3)})`);
+      eg.addColorStop(0.68, `rgba(192, 38, 211, ${(0.34 * vis).toFixed(3)})`);
+      eg.addColorStop(1, 'rgba(147, 51, 234, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
+
+      // Flickering electric purple-pink perimeter ring
+      ctx.globalAlpha = vis * (0.65 + 0.3 * Math.sin(elapsed * 26 + (fx.seed || 0)));
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([7, 6]);
+      ctx.save();
+      ctx.rotate(elapsed * 2.8);
+      ctx.beginPath(); ctx.arc(0, 0, rad * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.setLineDash([]);
+
+      // 5 live crackling jagged purple-pink lightning arcs dancing across the spot!
+      const tick = Math.floor(elapsed * 22) + (fx.seed || 0);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let k = 0; k < 5; k++) {
+        const baseA = (k / 5) * Math.PI * 2 + Math.sin(tick * 1.7 + k * 2.9) * 0.65;
+        const r1 = rad * (0.28 + 0.25 * Math.abs(Math.sin(tick * 2.3 + k)));
+        const r2 = rad * (0.68 + 0.28 * Math.abs(Math.cos(tick * 1.9 + k * 3.1)));
+        const midA = baseA + Math.sin(tick * 4.1 + k * 5.2) * 0.45;
+        const endA = baseA + Math.cos(tick * 3.3 + k * 2.1) * 0.35;
+        const x1 = Math.cos(midA) * r1, y1 = Math.sin(midA) * r1;
+        const x2 = Math.cos(endA) * r2, y2 = Math.sin(endA) * r2;
+
+        ctx.globalAlpha = vis * 0.92;
+        ctx.strokeStyle = k % 2 === 0 ? '#e879f9' : '#f472b6';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      // Tiny dancing pink-violet spark flecks
+      for (let s = 0; s < 6; s++) {
+        const sa = elapsed * 3.4 + s * 1.05 + (fx.seed || 0);
+        const sr = rad * (0.35 + 0.55 * Math.abs(Math.sin(elapsed * 5 + s * 2.3)));
+        ctx.fillStyle = s % 2 === 0 ? '#fbcfe8' : '#d946ef';
+        ctx.globalAlpha = vis * (0.5 + 0.5 * Math.sin(elapsed * 20 + s * 4));
+        ctx.beginPath(); ctx.arc(Math.cos(sa) * sr, Math.sin(sa) * sr, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     } else if (fx.type === 'afterimage') {
       // Translucent Holographic Speed Ghost Trail for Dashing / Jumping Mechs!
       ctx.translate(fx.x, fx.y);

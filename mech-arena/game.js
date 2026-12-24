@@ -3556,8 +3556,10 @@
         m.predatorTimer = 5.5 * buffDurMul;
         m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.35));
         this.abilityFx.push({ type: 'portal', x: m.x, y: m.y, maxR: 78, color: '#f43f5e', life: 0.55, maxLife: 0.55 });
-        this.shockwaves.push({ x: m.x, y: m.y, r: 12, maxR: 130, color: '#f43f5e', life: 0.38, maxLife: 0.38 });
-        this.spawnBurst(m.x, m.y, '#f43f5e', 24);
+        this.abilityFx.push({ type: 'reviver_spark', x: m.x, y: m.y, maxR: 48, color: '#e879f9', life: 6.0, maxLife: 6.0, seed: Math.random() * 100 });
+        this.shockwaves.push({ x: m.x, y: m.y, r: 12, maxR: 130, color: '#e879f9', life: 0.38, maxLife: 0.38 });
+        this.spawnBurst(m.x, m.y, '#e879f9', 16);
+        this.spawnBurst(m.x, m.y, '#f472b6', 12);
         if (m.isPlayer) { this.audio.ability(); this.showBanner('REANIMATOR CORE: CLOAK + HEAL + BOOST!', '#f43f5e', 1.7); }
       } else if (key === 'heal_shield') {
         // SALVOR: Trauma Pulse (Squad Heal Field + Overshield!)
