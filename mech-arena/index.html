@@ -751,6 +751,137 @@
     }
     #hintBox b { color: #38f2ff; }
 
+    /* Phone Mode Arena HUD: ultra-compact top bar + health bar only at bottom */
+    body.phone-mode #arenaScreen #arenaTopStack {
+      top: 3px;
+      gap: 2px;
+    }
+    body.phone-mode #arenaScreen #topControls {
+      padding: 2px 5px;
+      gap: 2px;
+      border-radius: 7px;
+      border-width: 1px;
+      background: rgba(13, 20, 30, 0.84);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+    }
+    body.phone-mode #arenaScreen #topControls .arena-btn,
+    body.phone-mode #arenaScreen #topControls .arena-select,
+    body.phone-mode #arenaScreen #topControls .hub-link {
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    body.phone-mode #arenaScreen #arenaRankBadge,
+    body.phone-mode #arenaScreen #topControls .pt-badge,
+    body.phone-mode #arenaScreen #mapBadge,
+    body.phone-mode #arenaScreen #linkBtn,
+    body.phone-mode #arenaScreen #fpsSelect,
+    body.phone-mode #arenaScreen #gfxSelect,
+    body.phone-mode #arenaScreen #fpsVal,
+    body.phone-mode #arenaScreen #helpBtn {
+      display: none !important;
+    }
+    body.phone-mode #arenaScreen #scoreBoard {
+      gap: 8px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      border-width: 1px;
+      background: rgba(13, 20, 30, 0.84);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+    }
+    body.phone-mode #arenaScreen #scoreBoard .team-box {
+      width: 86px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .team-row {
+      font-size: 9.5px;
+      margin-bottom: 2px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .score-track {
+      height: 5px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .center-clock {
+      min-width: 74px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .clock-label {
+      display: none;
+    }
+    body.phone-mode #arenaScreen #matchTimer {
+      font-size: 13.5px;
+      padding: 1px 7px;
+      border-width: 1.5px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .beacon-row {
+      gap: 3px;
+      margin-top: 2px;
+    }
+    body.phone-mode #arenaScreen #scoreBoard .b-pill {
+      width: 15px;
+      height: 15px;
+      font-size: 8.5px;
+      border-radius: 4px;
+      border-width: 1px;
+    }
+    body.phone-mode #arenaScreen #bannerBox {
+      font-size: 11.5px;
+      padding: 3px 12px;
+    }
+    body.phone-mode #arenaScreen #killFeed {
+      top: 42px;
+      right: 10px;
+    }
+    body.phone-mode #arenaScreen .kf-row {
+      padding: 2px 6px;
+      font-size: 9.5px;
+    }
+    body.phone-mode #arenaScreen #arenaBottomDock {
+      bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important;
+      padding: 0 144px !important;
+      justify-content: center !important;
+    }
+    body.phone-mode #arenaScreen #combatHud {
+      position: relative;
+      flex: 0 1 auto !important;
+      width: min(320px, 44vw) !important;
+      min-width: 0 !important;
+      max-width: 340px !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      pointer-events: none !important;
+    }
+    body.phone-mode #arenaScreen #combatHud .hud-top-row {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      justify-content: center;
+      align-items: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+    body.phone-mode #arenaScreen #mechTitle,
+    body.phone-mode #arenaScreen #kdaVal,
+    body.phone-mode #arenaScreen #combatHud .arms-grid,
+    body.phone-mode #arenaScreen #deckBar {
+      display: none !important;
+    }
+    body.phone-mode #arenaScreen #playerHpText {
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.85);
+      letter-spacing: 0.4px;
+    }
+    body.phone-mode #arenaScreen #combatHud .bar-track {
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(6, 11, 20, 0.84);
+      border: 1.5px solid rgba(56, 242, 255, 0.55);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
     /* Modals (Post-Round & Quick Guide) */
     .modal-overlay {
       display: none; position: fixed; inset: 0; background: rgba(6, 10, 16, 0.88);
