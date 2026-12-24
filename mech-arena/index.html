@@ -48,10 +48,10 @@
           var sStr = s.toFixed(4);
           meta.setAttribute(
             'content',
-            'width=' + DESKTOP_W + ', initial-scale=' + sStr + ', minimum-scale=' + sStr + ', maximum-scale=' + sStr + ', user-scalable=no, viewport-fit=cover'
+            'width=' + DESKTOP_W + ', initial-scale=' + sStr + ', minimum-scale=' + sStr + ', maximum-scale=3.0, user-scalable=yes, viewport-fit=cover'
           );
         } else {
-          meta.setAttribute('content', 'width=' + DESKTOP_W + ', user-scalable=no, viewport-fit=cover');
+          meta.setAttribute('content', 'width=' + DESKTOP_W + ', maximum-scale=3.0, user-scalable=yes, viewport-fit=cover');
         }
       }
 
@@ -920,7 +920,7 @@
       max-height: 240px;
     }
     body.phone-mode #hangarScreen #hangarStageCanvas {
-      touch-action: pan-y !important;
+      touch-action: pan-y pinch-zoom !important;
     }
     body.phone-mode #hangarScreen .stage-hint {
       display: none;
@@ -1847,9 +1847,9 @@
   <script src="./data.js?v=20261224d"></script>
   <script src="./extras.js?v=20261224d"></script>
   <script src="./maps.js?v=20261224d"></script>
-  <script src="./renderer.js?v=20261224e"></script>
-  <script src="./multiplayer.js?v=20261224e"></script>
-  <script src="./game.js?v=20261224e"></script>
+  <script src="./renderer.js?v=20261224f"></script>
+  <script src="./multiplayer.js?v=20261224f"></script>
+  <script src="./game.js?v=20261224f"></script>
   <script src="../bigham-intro.js"></script>
 
   <script>window.BIGHAM_MOBILE_CFG = {"canvasId": "gameCanvas", "aimMode": "twinstick", "desktopViewportWidth": 1440, "onPhoneModeChange": function (on) { if (window.__MECH_DOMINION_VIEWPORT__) window.__MECH_DOMINION_VIEWPORT__.apply(on); }, "buttons": [{"label": "\u26a1 ABILITY", "key": " ", "style": "primary"}, {"label": "\ud83d\udd04 RLD", "key": "r", "style": "accent"}], "leftButtons": [{"label": "B1", "key": "1", "style": "mini"}, {"label": "B2", "key": "2", "style": "mini"}, {"label": "B3", "key": "3", "style": "mini"}, {"label": "\ud83c\udfe0", "key": "h", "style": "mini"}]};</script>

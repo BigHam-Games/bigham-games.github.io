@@ -1829,8 +1829,44 @@
       this.canvas.addEventListener('wheel', (e) => {
         if (this.screen !== 'arena') return;
         e.preventDefault();
-        this.cam.zoom = clamp(this.cam.zoom + (e.deltaY > 0 ? -0.07 : 0.07), 0.56, 1.25);
+        this.cam.zoom = clamp(this.cam.zoom + (e.deltaY > 0 ? -0.07 : 0.07), 0.50, 1.35);
       }, { passive: false });
+
+      // Two-finger pinch-to-zoom on the Arena battlefield canvas in Phone Mode!
+      const pinchPointers = new Map();
+      let lastPinchDist = 0;
+      const getPinchDist = () => {
+        const pts = Array.from(pinchPointers.values());
+        if (pts.length < 2) return 0;
+        return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      };
+      this.canvas.addEventListener('pointerdown', (e) => {
+        if (this.screen !== 'arena' || e.pointerType === 'mouse') return;
+        pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinchPointers.size >= 2) {
+          lastPinchDist = getPinchDist();
+          this.mouse.left = false;
+          this.mouse.right = false;
+        }
+      });
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (!pinchPointers.has(e.pointerId)) return;
+        pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinchPointers.size >= 2 && this.screen === 'arena') {
+          e.preventDefault();
+          const dist = getPinchDist();
+          if (lastPinchDist > 10 && dist > 10) {
+            this.cam.zoom = clamp(this.cam.zoom * (dist / lastPinchDist), 0.50, 1.35);
+          }
+          lastPinchDist = dist;
+        }
+      }, { passive: false });
+      const endPinch = (e) => {
+        pinchPointers.delete(e.pointerId);
+        lastPinchDist = pinchPointers.size >= 2 ? getPinchDist() : 0;
+      };
+      this.canvas.addEventListener('pointerup', endPinch);
+      this.canvas.addEventListener('pointercancel', endPinch);
     }
 
     resize() {
