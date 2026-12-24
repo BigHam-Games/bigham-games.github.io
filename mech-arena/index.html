@@ -882,6 +882,123 @@
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
     }
 
+    /* Phone Mode Hangar: bigger touch-friendly buttons & full-page scrolling so bottom grid is roomy in landscape */
+    body.phone-mode #hangarScreen {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.phone-mode #hangarScreen .hangar-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 8;
+      flex-shrink: 0;
+      padding: 8px max(12px, env(safe-area-inset-right, 12px)) 8px max(12px, env(safe-area-inset-left, 12px));
+      gap: 7px;
+    }
+    body.phone-mode #hangarScreen #hangarStatsVal {
+      display: none;
+    }
+    body.phone-mode #hangarScreen .hangar-topbar .arena-btn,
+    body.phone-mode #hangarScreen .hangar-topbar .hub-link {
+      font-size: 13.5px;
+      padding: 8px 13px;
+      border-radius: 9px;
+    }
+    body.phone-mode #hangarScreen .hangar-topbar .arena-btn.deploy {
+      font-size: 14.5px;
+      padding: 9px 18px;
+      border-radius: 9px;
+    }
+    body.phone-mode #hangarScreen .hangar-topbar .pt-badge {
+      font-size: 13px;
+      padding: 6px 12px;
+    }
+    body.phone-mode #hangarScreen .hangar-stage-wrap {
+      flex-shrink: 0;
+      height: 225px;
+      min-height: 220px;
+      max-height: 240px;
+    }
+    body.phone-mode #hangarScreen #hangarStageCanvas {
+      touch-action: pan-y !important;
+    }
+    body.phone-mode #hangarScreen .stage-hint {
+      display: none;
+    }
+    body.phone-mode #hangarScreen .hangar-controls {
+      flex-shrink: 0;
+      padding: 10px 16px;
+      gap: 10px;
+    }
+    body.phone-mode #hangarScreen .bay-btns {
+      gap: 9px;
+    }
+    body.phone-mode #hangarScreen .bay-btns .arena-btn {
+      font-size: 14px;
+      padding: 10px 15px;
+      border-radius: 9px;
+    }
+    body.phone-mode #hangarScreen .bay-summary {
+      font-size: 13px;
+      padding: 7px 12px;
+    }
+    body.phone-mode #hangarScreen .tab-row {
+      gap: 9px;
+      padding: 2px 0;
+    }
+    body.phone-mode #hangarScreen .tab-row .arena-btn {
+      font-size: 14px;
+      padding: 10px 15px;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+    body.phone-mode #hangarScreen #hangarContent {
+      flex: 1 0 auto;
+      overflow-y: visible;
+      padding: 14px 16px 48px;
+    }
+    body.phone-mode #hangarScreen .cat-bar {
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    body.phone-mode #hangarScreen .cat-btn {
+      font-size: 13.5px;
+      padding: 8px 16px;
+    }
+    body.phone-mode #hangarScreen .shop-grid {
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 13px;
+    }
+    body.phone-mode #hangarScreen #hangarContent .s-btns {
+      gap: 8px;
+      margin-top: 6px;
+    }
+    body.phone-mode #hangarScreen #hangarContent .arena-btn {
+      font-size: 13.5px;
+      padding: 9px 14px;
+      border-radius: 8px;
+    }
+    body.phone-mode #hangarScreen #hangarContent .rank-lock-btn {
+      font-size: 12.5px;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    body.phone-mode #hangarScreen #hangarContent .fav-star {
+      font-size: 16px;
+      padding: 5px 9px;
+    }
+    body.phone-mode .micro-modal-card {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.phone-mode .micro-grid-wrap {
+      overflow-y: visible;
+    }
+    body.phone-mode .micro-modal-card .arena-btn {
+      font-size: 13px;
+      padding: 8px 13px;
+    }
+
     /* Modals (Post-Round & Quick Guide) */
     .modal-overlay {
       display: none; position: fixed; inset: 0; background: rgba(6, 10, 16, 0.88);
