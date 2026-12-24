@@ -688,6 +688,7 @@
       this.mode = reqMode;
       this.mapId = this.mode === 'testrange' ? 'testrange' : (ARENA_MAPS[mapId] && mapId !== 'testrange' ? mapId : this.pickRandomMap(true));
       this.map = createLiveMap(this.mapId);
+      this.buildNavGrid();
       this.floorCanvas = R.bakeArenaFloor(this.map);
       // Pre-bake a tiny 256x162 minimap terrain snapshot ONCE per match (instead of downscaling 3000x1900 every frame!)
       this.miniFloorCanvas = document.createElement('canvas');
@@ -985,10 +986,10 @@
         }
         const midY = this.map.height * 0.5;
         const wps = [
-          { x: 460, y: midY },
-          { x: this.map.width * 0.36, y: midY - 220 },
-          { x: this.map.width * 0.64, y: midY + 220 },
-          { x: this.map.width - 460, y: midY },
+          this.findClearPoint(615, midY, 46),
+          this.findClearPoint(this.map.width * 0.36, midY - 220, 46),
+          this.findClearPoint(this.map.width * 0.64, midY + 220, 46),
+          this.findClearPoint(this.map.width - 615, midY, 46),
         ];
         // Compute total path length
         let totalLen = 0;
@@ -1092,8 +1093,10 @@
         jumpTimer: 0, jumpVx: 0, jumpVy: 0, jumpSkyStrike: false,
         stunTimer: 0, slowTimer: 0, overheatTimer: 0, hitFlash: 0, playerHitTime: -99,
         gems: 0, powerCubes: 0,
-        aiGoalX: sp.x, aiGoalY: sp.y, aiThinkCd: 0.2 + Math.random() * 0.4,
+        aiGoalX: sp.x, aiGoalY: sp.y, aiThinkCd: 0.08 + Math.random() * 0.25,
         aiStrafeDir: Math.random() < 0.5 ? 1 : -1,
+        aiPath: null, aiPathIdx: 0, aiPathCd: 0, aiPathGoalX: sp.x, aiPathGoalY: sp.y,
+        aiCheckTimer: 0.45, aiCheckX: sp.x, aiCheckY: sp.y, aiStuckCount: 0, aiDetourTimer: 0, aiDetourAng: 0,
       };
     }
 
@@ -1133,6 +1136,8 @@
       m.abilityCd = 0; m.overdriveTimer = 0; m.predatorTimer = 0; m.stealthTimer = 0;
       m.phaseTimer = 0; m.healAuraTimer = 0; m.overchargeTimer = 0; m.markedTimer = 0; m.markedBy = null; m.gravStacks = 0;
       m.dashTimer = 0; m.jumpTimer = 0; m.stunTimer = 0; m.slowTimer = 0; m.overheatTimer = 0; m.playerHitTime = -99;
+      m.aiPath = null; m.aiPathIdx = 0; m.aiPathCd = 0; m.aiThinkCd = 0.05;
+      m.aiCheckTimer = 0.45; m.aiCheckX = m.x; m.aiCheckY = m.y; m.aiStuckCount = 0; m.aiDetourTimer = 0;
       if (m.isPlayer) this.updateDeckBar();
     }
 
@@ -3737,6 +3742,200 @@
       return sum;
     }
 
+    // ---- Fast 60px Navigation Grid + A* Pathfinding (Zero Stuck Bots Behind Spawn/Bunker Walls!) ----
+    buildNavGrid() {
+      if (!this.map) return;
+      const cell = 60;
+      const cols = Math.ceil(this.map.width / cell);
+      const rows = Math.ceil(this.map.height / cell);
+      const total = cols * rows;
+      const blocked = new Uint8Array(total);
+      for (let cy = 0; cy < rows; cy++) {
+        const wy = cy * cell + cell * 0.5;
+        for (let cx = 0; cx < cols; cx++) {
+          const wx = cx * cell + cell * 0.5;
+          if (pointHitsWall(wx, wy, 30, this.map)) blocked[cy * cols + cx] = 1;
+        }
+      }
+      this.navGrid = {
+        cell, cols, rows, blocked,
+        gScore: new Float32Array(total),
+        cameFrom: new Int32Array(total),
+        visitStamp: new Int32Array(total),
+        closedStamp: new Int32Array(total),
+        stamp: 0,
+      };
+      this.navDirty = false;
+    }
+
+    findClearPoint(x, y, radius = 30) {
+      if (!this.map) return { x, y };
+      const bx = clamp(x, 64, this.map.width - 64);
+      const by = clamp(y, 64, this.map.height - 64);
+      if (!pointHitsWall(bx, by, radius, this.map)) return { x: bx, y: by };
+      const rings = [38, 76, 118, 165, 220, 280, 345];
+      for (const dist of rings) {
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const tx = clamp(bx + Math.cos(a) * dist, 64, this.map.width - 64);
+          const ty = clamp(by + Math.sin(a) * dist, 64, this.map.height - 64);
+          if (!pointHitsWall(tx, ty, radius, this.map)) return { x: tx, y: ty };
+        }
+      }
+      return { x: bx, y: by };
+    }
+
+    hasClearSegment(x1, y1, x2, y2, radius = 26) {
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const steps = Math.max(2, Math.ceil(dist / 28));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        if (pointHitsWall(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, radius, this.map)) return false;
+      }
+      return true;
+    }
+
+    findNearestWalkableCell(cx, cy) {
+      const ng = this.navGrid;
+      cx = clamp(cx, 0, ng.cols - 1);
+      cy = clamp(cy, 0, ng.rows - 1);
+      if (!ng.blocked[cy * ng.cols + cx]) return cy * ng.cols + cx;
+      for (let rad = 1; rad <= 5; rad++) {
+        let best = -1, bestD = Infinity;
+        for (let dy = -rad; dy <= rad; dy++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            if (Math.abs(dx) !== rad && Math.abs(dy) !== rad) continue;
+            const nx = cx + dx, ny = cy + dy;
+            if (nx < 0 || nx >= ng.cols || ny < 0 || ny >= ng.rows) continue;
+            const idx = ny * ng.cols + nx;
+            if (!ng.blocked[idx]) {
+              const d = dx * dx + dy * dy;
+              if (d < bestD) { bestD = d; best = idx; }
+            }
+          }
+        }
+        if (best >= 0) return best;
+      }
+      return -1;
+    }
+
+    findNavPath(sx, sy, gx, gy, radius = 26) {
+      if (this.navDirty || !this.navGrid) this.buildNavGrid();
+      const goal = this.findClearPoint(gx, gy, radius + 4);
+      if (this.hasClearSegment(sx, sy, goal.x, goal.y, radius)) {
+        return [goal];
+      }
+      const ng = this.navGrid;
+      const { cell, cols, rows, blocked, gScore, cameFrom, visitStamp, closedStamp } = ng;
+      const startIdx = this.findNearestWalkableCell(Math.floor(sx / cell), Math.floor(sy / cell));
+      const goalIdx = this.findNearestWalkableCell(Math.floor(goal.x / cell), Math.floor(goal.y / cell));
+      if (startIdx < 0 || goalIdx < 0 || startIdx === goalIdx) return [goal];
+
+      const stamp = ++ng.stamp;
+      const gcx = goalIdx % cols, gcy = (goalIdx / cols) | 0;
+      const heapN = [];
+      const heapF = [];
+      const pushHeap = (node, f) => {
+        let i = heapN.length;
+        heapN.push(node); heapF.push(f);
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heapF[p] <= f) break;
+          heapN[i] = heapN[p]; heapF[i] = heapF[p];
+          i = p;
+        }
+        heapN[i] = node; heapF[i] = f;
+      };
+      const popHeap = () => {
+        const top = heapN[0];
+        const lastN = heapN.pop(), lastF = heapF.pop();
+        const n = heapN.length;
+        if (n > 0) {
+          let i = 0;
+          while (true) {
+            let l = (i << 1) + 1, r = l + 1, s = i;
+            if (l < n && heapF[l] < lastF) s = l;
+            if (r < n && heapF[r] < (s === i ? lastF : heapF[s])) s = r;
+            if (s === i) break;
+            heapN[i] = heapN[s]; heapF[i] = heapF[s];
+            i = s;
+          }
+          heapN[i] = lastN; heapF[i] = lastF;
+        }
+        return top;
+      };
+
+      visitStamp[startIdx] = stamp;
+      gScore[startIdx] = 0;
+      cameFrom[startIdx] = -1;
+      pushHeap(startIdx, Math.hypot(gcx - (startIdx % cols), gcy - ((startIdx / cols) | 0)));
+
+      const dirs = [
+        [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+        [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414],
+      ];
+      let found = false;
+      let iter = 0;
+      while (heapN.length > 0 && iter++ < 680) {
+        const cur = popHeap();
+        if (cur === goalIdx) { found = true; break; }
+        if (closedStamp[cur] === stamp) continue;
+        closedStamp[cur] = stamp;
+        const cx = cur % cols, cy = (cur / cols) | 0;
+        const curG = gScore[cur];
+        for (let d = 0; d < 8; d++) {
+          const dx = dirs[d][0], dy = dirs[d][1];
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+          const nIdx = ny * cols + nx;
+          if (blocked[nIdx] || closedStamp[nIdx] === stamp) continue;
+          // Prevent diagonal corner clipping across wall corners
+          if (dx !== 0 && dy !== 0) {
+            if (blocked[cy * cols + nx] || blocked[ny * cols + cx]) continue;
+          }
+          const tentG = curG + dirs[d][2];
+          if (visitStamp[nIdx] !== stamp || tentG < gScore[nIdx]) {
+            visitStamp[nIdx] = stamp;
+            gScore[nIdx] = tentG;
+            cameFrom[nIdx] = cur;
+            const h = Math.hypot(gcx - nx, gcy - ny);
+            pushHeap(nIdx, tentG + h);
+          }
+        }
+      }
+
+      if (!found) return [goal];
+
+      const raw = [];
+      let cur = goalIdx;
+      while (cur >= 0 && cur !== startIdx) {
+        raw.push({ x: (cur % cols) * cell + cell * 0.5, y: ((cur / cols) | 0) * cell + cell * 0.5 });
+        cur = cameFrom[cur];
+      }
+      raw.reverse();
+      if (raw.length > 0) raw[raw.length - 1] = goal;
+      else raw.push(goal);
+
+      // String-pull smoothing so bots take clean diagonal lines around wall corners!
+      const smooth = [];
+      let anchorX = sx, anchorY = sy, idx = 0;
+      while (idx < raw.length) {
+        let far = idx;
+        const maxLook = Math.min(raw.length - 1, idx + 12);
+        for (let j = maxLook; j > idx; j--) {
+          if (this.hasClearSegment(anchorX, anchorY, raw[j].x, raw[j].y, radius)) {
+            far = j;
+            break;
+          }
+        }
+        smooth.push(raw[far]);
+        anchorX = raw[far].x;
+        anchorY = raw[far].y;
+        idx = far + 1;
+      }
+      return smooth;
+    }
+
     // ---- Rank-Scaled Smart Squad AI (Bronze Rookie -> Unreal Pro!) + Test Range Dummies ----
     updateBotAI(m, dt) {
       if (m.isDummy) {
@@ -3751,10 +3950,13 @@
         m.aimAngle = Math.PI;
         return;
       }
+      if (this.navDirty || !this.navGrid) this.buildNavGrid();
       const def = MECH_DEFS[m.mechId];
       const ai = this.aiProfile || this.getRankAiProfile();
       m.aiThinkCd -= dt;
+      m.aiPathCd = (m.aiPathCd || 0) - dt;
       m.aiScanCd = (m.aiScanCd || 0) - dt;
+      m.aiDetourTimer = Math.max(0, (m.aiDetourTimer || 0) - dt);
 
       // Stagger expensive LOS raycasts (~6 Hz per bot) so 10-Mech Solo FFA runs buttery smooth!
       if (m.aiScanCd <= 0 || (m.aiVisEnemy && !m.aiVisEnemy.alive)) {
@@ -3786,9 +3988,9 @@
         m.aiAimErr = (Math.random() - 0.5) * 2 * ai.aimJitter;
 
         let chosen = false;
-        const healThresh = lerp(0.24, 0.46, ai.t);
+        const healThresh = lerp(0.24, 0.44, ai.t);
         if (m.hp < m.maxHp * healThresh) {
-          let bestPad = null, bestD = 1200;
+          let bestPad = null, bestD = 950;
           for (const pad of this.repairPads) {
             if (pad.cooldown > 0) continue;
             const d = Math.hypot(pad.x - m.x, pad.y - m.y);
@@ -3796,9 +3998,9 @@
           }
           if (bestPad) { m.aiGoalX = bestPad.x; m.aiGoalY = bestPad.y; chosen = true; }
         }
-        // Experienced AI (Gold+) actively contests Map Terminals (Drone Uplinks, Overcharge, Shield, Orbital Strike)!
-        if (!chosen && ai.seekTerminals && this.terminals && this.terminals.length && Math.random() < (0.28 + ai.t * 0.25)) {
-          let bestT = null, bestTD = 680;
+        // Experienced AI (Gold+) actively contests Map Terminals when nearby!
+        if (!chosen && ai.seekTerminals && this.mode !== 'payload' && this.terminals && this.terminals.length && Math.random() < (0.26 + ai.t * 0.22)) {
+          let bestT = null, bestTD = 620;
           for (const term of this.terminals) {
             if (term.cooldown > 0) continue;
             const d = Math.hypot(term.x - m.x, term.y - m.y);
@@ -3810,63 +4012,190 @@
           let bestB = null, bestScore = -Infinity;
           for (const b of this.beacons) {
             const d = Math.hypot(b.x - m.x, b.y - m.y);
-            let sc = -d * 0.00052 + (b.owner !== m.team ? 1.8 : 0) + (b.owner === 'neutral' ? 0.55 : 0) + Math.random() * lerp(1.1, 0.35, ai.t);
+            let sc = -d * 0.00052 + (b.owner !== m.team ? 1.9 : 0) + (b.owner === 'neutral' ? 0.65 : 0) + Math.random() * lerp(0.95, 0.35, ai.t);
             if (sc > bestScore) { bestScore = sc; bestB = b; }
           }
-          if (bestB) { m.aiGoalX = bestB.x + (Math.random() - 0.5) * 80; m.aiGoalY = bestB.y + (Math.random() - 0.5) * 80; chosen = true; }
+          if (bestB) { m.aiGoalX = bestB.x + (Math.random() - 0.5) * 75; m.aiGoalY = bestB.y + (Math.random() - 0.5) * 75; chosen = true; }
         } else if (!chosen && this.mode === 'gemgrab') {
-          let bestG = null, bestGD = 900;
-          for (const gm of this.gems) {
-            const gd2 = Math.hypot(gm.x - m.x, gm.y - m.y);
-            if (gd2 < bestGD) { bestGD = gd2; bestG = gm; }
+          if ((m.gems || 0) >= 6) {
+            // High-shard carrier retreats safely toward home side!
+            const safeX = m.team === 'blue' ? 760 : this.map.width - 760;
+            m.aiGoalX = safeX + (Math.random() - 0.5) * 180;
+            m.aiGoalY = this.map.height * 0.5 + (Math.random() - 0.5) * 320;
+            chosen = true;
+          } else {
+            let bestG = null, bestGD = 1050;
+            for (const gm of this.gems) {
+              const gd2 = Math.hypot(gm.x - m.x, gm.y - m.y);
+              if (gd2 < bestGD) { bestGD = gd2; bestG = gm; }
+            }
+            if (bestG) { m.aiGoalX = bestG.x; m.aiGoalY = bestG.y; chosen = true; }
+            else { m.aiGoalX = this.map.width * 0.5 + (Math.random() - 0.5) * 240; m.aiGoalY = this.map.height * 0.5 + (Math.random() - 0.5) * 240; chosen = true; }
           }
-          if (bestG) { m.aiGoalX = bestG.x; m.aiGoalY = bestG.y; chosen = true; }
-          else { m.aiGoalX = this.map.width * 0.5 + (Math.random() - 0.5) * 260; m.aiGoalY = this.map.height * 0.5 + (Math.random() - 0.5) * 260; chosen = true; }
         } else if (!chosen && (this.mode === 'showdown' || this.mode === 'duo_showdown')) {
           const cx = this.map.width * 0.5, cy = this.map.height * 0.5;
           const mate = this.mode === 'duo_showdown' ? this.mechs.find((mm) => mm !== m && mm.alive && mm.team === m.team) : null;
           if (Math.hypot(m.x - cx, m.y - cy) > this.stormRadius - 120) {
             m.aiGoalX = cx + (Math.random() - 0.5) * 180; m.aiGoalY = cy + (Math.random() - 0.5) * 180; chosen = true;
           } else {
-            let bestC = null, bestCD = 540;
+            let bestC = null, bestCD = 560;
             for (const pc of this.powerCubes) {
               const cd = Math.hypot(pc.x - m.x, pc.y - m.y);
               if (cd < bestCD) { bestCD = cd; bestC = pc; }
             }
             if (bestC) { m.aiGoalX = bestC.x; m.aiGoalY = bestC.y; chosen = true; }
-            else if (mate && Math.hypot(mate.x - m.x, mate.y - m.y) > 360) {
-              m.aiGoalX = mate.x + (Math.random() - 0.5) * 120; m.aiGoalY = mate.y + (Math.random() - 0.5) * 120; chosen = true;
+            else if (mate && Math.hypot(mate.x - m.x, mate.y - m.y) > 320) {
+              m.aiGoalX = mate.x + (Math.random() - 0.5) * 110; m.aiGoalY = mate.y + (Math.random() - 0.5) * 110; chosen = true;
             } else if (this.powerCrates.length && Math.random() < 0.55) {
               const cr = this.powerCrates[Math.floor(Math.random() * this.powerCrates.length)];
               m.aiGoalX = cr.x + (Math.random() - 0.5) * 90; m.aiGoalY = cr.y + (Math.random() - 0.5) * 90; chosen = true;
             }
           }
-        } else if (!chosen && (this.mode === 'boss_raid' || this.mode === 'survival') && m.team === 'blue' && this.boss && this.boss.alive) {
-          const ang = Math.atan2(m.y - this.boss.y, m.x - this.boss.x) + (Math.random() - 0.5) * 1.2;
-          m.aiGoalX = clamp(this.boss.x + Math.cos(ang) * 340, 120, this.map.width - 120);
-          m.aiGoalY = clamp(this.boss.y + Math.sin(ang) * 340, 120, this.map.height - 120);
+        } else if (!chosen && this.mode === 'boss_raid' && m.team === 'blue' && this.boss && this.boss.alive) {
+          const ang = Math.atan2(m.y - this.boss.y, m.x - this.boss.x) + (Math.random() - 0.5) * 1.1;
+          m.aiGoalX = clamp(this.boss.x + Math.cos(ang) * 330, 120, this.map.width - 120);
+          m.aiGoalY = clamp(this.boss.y + Math.sin(ang) * 330, 120, this.map.height - 120);
           chosen = true;
+        } else if (!chosen && this.mode === 'survival' && m.team === 'blue') {
+          if (this.boss && this.boss.alive) {
+            const ang = Math.atan2(m.y - this.boss.y, m.x - this.boss.x) + (Math.random() - 0.5) * 1.1;
+            m.aiGoalX = clamp(this.boss.x + Math.cos(ang) * 320, 120, this.map.width - 120);
+            m.aiGoalY = clamp(this.boss.y + Math.sin(ang) * 320, 120, this.map.height - 120);
+            chosen = true;
+          } else if (nearestEnemy) {
+            // Actively push wave enemies and back up the player!
+            const pRef = (this.player && this.player.alive && Math.hypot(this.player.x - m.x, this.player.y - m.y) > 520) ? this.player : nearestEnemy;
+            m.aiGoalX = pRef.x + (Math.random() - 0.5) * 140;
+            m.aiGoalY = pRef.y + (Math.random() - 0.5) * 140;
+            chosen = true;
+          } else if (this.player && this.player.alive) {
+            m.aiGoalX = this.player.x + (Math.random() - 0.5) * 180;
+            m.aiGoalY = this.player.y + (Math.random() - 0.5) * 180;
+            chosen = true;
+          }
         } else if (!chosen && this.mode === 'payload' && this.payload) {
-          m.aiGoalX = this.payload.x + (Math.random() - 0.5) * 160;
-          m.aiGoalY = this.payload.y + (Math.random() - 0.5) * 160;
+          const pl = this.payload;
+          if (m.team === 'blue') {
+            // Half the Blue squad stays tight inside the Convoy ring to keep it pushing; the rest vanguard ahead or rally when contested!
+            const isVanguard = (m.spawnIdx % 2 === 0) && pl.status === 'moving';
+            const slotAng = (m.spawnIdx * 1.57) + (Math.random() - 0.5) * 0.5;
+            if (isVanguard) {
+              const leadX = pl.x + Math.cos(pl.angle) * 145 + Math.cos(slotAng) * 65;
+              const leadY = pl.y + Math.sin(pl.angle) * 145 + Math.sin(slotAng) * 65;
+              m.aiGoalX = leadX; m.aiGoalY = leadY;
+            } else {
+              const rad = Math.min(78, pl.r * 0.58);
+              m.aiGoalX = pl.x + Math.cos(slotAng) * rad;
+              m.aiGoalY = pl.y + Math.sin(slotAng) * rad;
+            }
+          } else {
+            // Red defenders swarm the Convoy ring to contest & push it back!
+            const defAng = pl.angle + (m.spawnIdx - 2) * 0.55;
+            const rad = Math.min(92, pl.r * 0.68);
+            m.aiGoalX = pl.x + Math.cos(defAng) * rad;
+            m.aiGoalY = pl.y + Math.sin(defAng) * rad;
+          }
           chosen = true;
         } else if (!chosen && this.mode === 'heist') {
+          const ownSafe = this.safes.find((sf) => sf.team === m.team && sf.hp > 0);
+          const threatToOwn = ownSafe && nearestEnemy && Math.hypot(nearestEnemy.x - ownSafe.x, nearestEnemy.y - ownSafe.y) < 420 && (m.spawnIdx % 2 === 1);
           const enemySafe = this.safes.find((sf) => sf.team !== m.team && sf.hp > 0);
-          if (enemySafe) {
-            m.aiGoalX = enemySafe.x + (m.team === 'blue' ? -240 : 240) + (Math.random() - 0.5) * 120;
-            m.aiGoalY = enemySafe.y + (Math.random() - 0.5) * 260;
+          if (threatToOwn) {
+            m.aiGoalX = nearestEnemy.x; m.aiGoalY = nearestEnemy.y;
+            chosen = true;
+          } else if (enemySafe) {
+            m.aiGoalX = enemySafe.x + (m.team === 'blue' ? -210 : 210) + (Math.random() - 0.5) * 110;
+            m.aiGoalY = enemySafe.y + (Math.random() - 0.5) * 220;
             chosen = true;
           }
         }
-        if (!chosen && nearestEnemy) { m.aiGoalX = nearestEnemy.x; m.aiGoalY = nearestEnemy.y; }
+        if (!chosen && nearestEnemy) {
+          if (m.team === 'blue' && this.mode === 'tdm' && this.player && this.player.alive && nearestDist > 760 && Math.hypot(this.player.x - m.x, this.player.y - m.y) > 460) {
+            m.aiGoalX = this.player.x + (Math.random() - 0.5) * 160;
+            m.aiGoalY = this.player.y + (Math.random() - 0.5) * 160;
+          } else {
+            m.aiGoalX = nearestEnemy.x; m.aiGoalY = nearestEnemy.y;
+          }
+        }
+        // Always snap AI goal into walkable open space so bots never try to walk into a wall!
+        const clrGoal = this.findClearPoint(m.aiGoalX, m.aiGoalY, def.radius + 5);
+        m.aiGoalX = clrGoal.x;
+        m.aiGoalY = clrGoal.y;
       }
 
       const gx = m.aiGoalX - m.x, gy = m.aiGoalY - m.y, gd = Math.hypot(gx, gy);
-      let moveAng = gd > 20 ? Math.atan2(gy, gx) : m.aimAngle;
-      if (visibleEnemy && visDist < 480 && (gd < 260 || ai.t >= 0.45)) {
-        // Experienced AI actively circle-strafes and flanks to land Backshot Crits!
-        const flankOffset = Math.PI * (0.35 + ai.flankStrafe * 0.25) * m.aiStrafeDir;
-        moveAng = Math.atan2(visibleEnemy.y - m.y, visibleEnemy.x - m.x) + flankOffset;
+
+      // Recompute A* navigation path when needed (around starting walls, bunkers & pillars!)
+      const goalMoved = Math.hypot((m.aiPathGoalX || 0) - m.aiGoalX, (m.aiPathGoalY || 0) - m.aiGoalY) > 105;
+      const needPath = !m.aiPath || m.aiPathIdx >= m.aiPath.length || goalMoved || (m.aiPathCd <= 0 && gd > 70);
+      if (needPath && gd > 36) {
+        m.aiPath = this.findNavPath(m.x, m.y, m.aiGoalX, m.aiGoalY, def.radius + 2);
+        m.aiPathIdx = 0;
+        m.aiPathGoalX = m.aiGoalX;
+        m.aiPathGoalY = m.aiGoalY;
+        m.aiPathCd = 0.45 + Math.random() * 0.28;
+      }
+
+      // Advance along path waypoints & cut corners cleanly when next waypoint is visible
+      let navX = m.aiGoalX, navY = m.aiGoalY;
+      if (m.aiPath && m.aiPathIdx < m.aiPath.length) {
+        while (m.aiPathIdx < m.aiPath.length - 1) {
+          const wp = m.aiPath[m.aiPathIdx];
+          const nextWp = m.aiPath[m.aiPathIdx + 1];
+          if (Math.hypot(wp.x - m.x, wp.y - m.y) < 52 || this.hasClearSegment(m.x, m.y, nextWp.x, nextWp.y, def.radius + 2)) {
+            m.aiPathIdx++;
+          } else {
+            break;
+          }
+        }
+        const curWp = m.aiPath[m.aiPathIdx];
+        if (curWp) { navX = curWp.x; navY = curWp.y; }
+      }
+
+      // Stuck Detector: if bot tries to move but barely progresses, force instant path refresh + slide detour!
+      m.aiCheckTimer = (m.aiCheckTimer || 0.45) - dt;
+      if (m.aiCheckTimer <= 0) {
+        m.aiCheckTimer = 0.42;
+        const moved = Math.hypot(m.x - (m.aiCheckX || m.x), m.y - (m.aiCheckY || m.y));
+        m.aiCheckX = m.x;
+        m.aiCheckY = m.y;
+        if (gd > 60 && moved < 22 && m.stunTimer <= 0) {
+          m.aiStuckCount = (m.aiStuckCount || 0) + 1;
+          m.aiPath = this.findNavPath(m.x, m.y, m.aiGoalX, m.aiGoalY, def.radius + 3);
+          m.aiPathIdx = 0;
+          m.aiPathCd = 0.35;
+          if (m.aiStuckCount >= 2) {
+            const hitN = pointHitWallNormal(m.x, m.y, def.radius + 14, this.map);
+            const awayAng = hitN ? Math.atan2(hitN.ny, hitN.nx) + (m.aiStrafeDir * 0.9) : (Math.atan2(navY - m.y, navX - m.x) + Math.PI * 0.6 * m.aiStrafeDir);
+            m.aiDetourAng = awayAng;
+            m.aiDetourTimer = 0.55;
+            m.aiStrafeDir = -m.aiStrafeDir;
+            // Use mobility ability to leap/dash out of tight jams if available!
+            const ak = def.abilityKey;
+            if (m.abilityCd <= 0 && (ak === 'jump' || ak === 'skystrike' || ak === 'skyjump' || ak === 'dash' || ak === 'stormdash' || ak === 'dash_armor' || ak === 'talondash' || ak === 'warp')) {
+              m.aimAngle = Math.atan2(navY - m.y, navX - m.x);
+              this.triggerAbility(m);
+            }
+          }
+        } else {
+          m.aiStuckCount = 0;
+        }
+      }
+
+      const nd = Math.hypot(navX - m.x, navY - m.y);
+      let moveAng = nd > 16 ? Math.atan2(navY - m.y, navX - m.x) : m.aimAngle;
+      if (m.aiDetourTimer > 0) {
+        moveAng = m.aiDetourAng;
+      } else if (visibleEnemy && visDist < 460) {
+        // In Payload mode, stay focused on reaching the escort ring before circle-strafing!
+        const holdObjective = this.mode === 'payload' && gd > 100;
+        if (!holdObjective && (gd < 240 || ai.t >= 0.45)) {
+          const flankOffset = Math.PI * (0.34 + ai.flankStrafe * 0.24) * m.aiStrafeDir;
+          const strafeAng = Math.atan2(visibleEnemy.y - m.y, visibleEnemy.x - m.x) + flankOffset;
+          if (!pointHitsWall(m.x + Math.cos(strafeAng) * 56, m.y + Math.sin(strafeAng) * 56, def.radius + 3, this.map)) {
+            moveAng = strafeAng;
+          }
+        }
       }
 
       // Experienced AI (Gold III+) steers away from active Lava/Cryo/EMP Map Hazards!
@@ -3880,13 +4209,20 @@
         }
       }
 
-      const probeDist = 64;
-      if (pointHitsWall(m.x + Math.cos(moveAng) * probeDist, m.y + Math.sin(moveAng) * probeDist, def.radius, this.map)) {
-        const leftOk = !pointHitsWall(m.x + Math.cos(moveAng - 1.08) * probeDist, m.y + Math.sin(moveAng - 1.08) * probeDist, def.radius, this.map);
-        const rightOk = !pointHitsWall(m.x + Math.cos(moveAng + 1.08) * probeDist, m.y + Math.sin(moveAng + 1.08) * probeDist, def.radius, this.map);
-        if (leftOk && !rightOk) moveAng -= 1.18;
-        else if (rightOk && !leftOk) moveAng += 1.18;
-        else moveAng += 1.38 * m.aiStrafeDir;
+      // Multi-ray local obstacle bumper fallback (smoothly slides past tight wall corners without oscillating!)
+      const probeDist = 42;
+      if (pointHitsWall(m.x + Math.cos(moveAng) * probeDist, m.y + Math.sin(moveAng) * probeDist, def.radius + 2, this.map)) {
+        const offsets = [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.35, -2.35];
+        let picked = false;
+        for (const off of offsets) {
+          const testA = moveAng + off * (m.aiStrafeDir || 1);
+          if (!pointHitsWall(m.x + Math.cos(testA) * probeDist, m.y + Math.sin(testA) * probeDist, def.radius + 2, this.map)) {
+            moveAng = testA;
+            picked = true;
+            break;
+          }
+        }
+        if (!picked) moveAng += Math.PI;
       }
 
       const spd = def.speed * ai.moveMul * (m.overdriveTimer > 0 ? 1.55 : m.phaseTimer > 0 ? 1.45 : m.stealthTimer > 0 ? 1.35 : 1.0) * (m.slowTimer > 0 ? 0.55 : 1.0);
@@ -5164,6 +5500,7 @@
       if (w.hp <= 0) {
         w.destroyed = true;
         w.hp = 0;
+        this.navDirty = true;
         const cx = w.x + w.w * 0.5, cy = w.y + w.h * 0.5;
         this.audio.explosion();
         this.spawnBurst(cx, cy, '#fbbf24', 28);
