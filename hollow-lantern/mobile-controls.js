@@ -17,6 +17,35 @@
       }
       body.phone-mode canvas { touch-action: none; }
       body.phone-mode .hint { display: none !important; }
+      body.phone-mode.lt-hide-menus main > header,
+      body.phone-mode.lt-hide-menus main > aside,
+      body.phone-mode.lt-hide-menus main > footer,
+      body.phone-mode.lt-hide-menus .field > .hud,
+      body.phone-mode.lt-hide-menus .hotbar {
+        display: none !important;
+      }
+      body.phone-mode.lt-hide-menus main {
+        width: 100%;
+        height: 100dvh;
+        padding: 0;
+        gap: 0;
+        grid-template-rows: 1fr;
+      }
+      body.phone-mode.lt-hide-menus .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr;
+        gap: 0;
+      }
+      body.phone-mode.lt-hide-menus .field {
+        border: 0;
+        border-radius: 0;
+        grid-template-rows: 1fr;
+      }
+      body.phone-mode.lt-hide-menus .lt-stick,
+      body.phone-mode.lt-hide-menus .lt-actions {
+        bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      }
+      body.phone-mode #pause-banner { cursor: pointer; }
       [data-phone-toggle].phone-active {
         background: linear-gradient(135deg, #8a5632, #b47843) !important;
         border-color: #ffd789 !important;
@@ -214,16 +243,78 @@
       actions.appendChild(btn);
     }
 
-    function isModalOpen() {
-      const dialogs = document.querySelectorAll('dialog[open]');
-      if (dialogs.length > 0) return true;
-      const pauseB = document.getElementById('pause-banner');
-      if (pauseB && !pauseB.hidden) return true;
-      return false;
+    function isDialogOpen() {
+      return document.querySelectorAll('dialog[open]').length > 0;
     }
 
+    function isPaused() {
+      const pauseB = document.getElementById('pause-banner');
+      return !!(pauseB && !pauseB.hidden);
+    }
+
+    function isModalOpen() {
+      return isDialogOpen() || isPaused();
+    }
+
+    function togglePause() {
+      const pb = document.getElementById('pause-game');
+      if (pb) pb.click();
+      else sendKey('keydown', 'p', 'KeyP');
+      setTimeout(syncVisibility, 0);
+    }
+
+    const pauseBanner = document.getElementById('pause-banner');
+    if (pauseBanner) {
+      pauseBanner.addEventListener('click', (e) => {
+        if (!phoneMode || !isPaused()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        togglePause();
+      });
+    }
+    const pauseBtn = document.getElementById('pause-game');
+    if (pauseBtn) pauseBtn.addEventListener('click', () => setTimeout(syncVisibility, 0));
+
+    let midTap = null;
+    const isMiddleTapTarget = (target) => {
+      const world = document.getElementById('world');
+      const vp = document.querySelector('.world-viewport');
+      return target === world || target === vp;
+    };
+    const isInMiddleZone = (x, y) => {
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      return x >= w * 0.22 && x <= w * 0.78 && y >= h * 0.16 && y <= h * 0.84;
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!phoneMode || isDialogOpen() || isPaused()) return;
+      if (!isMiddleTapTarget(e.target) || !isInMiddleZone(e.clientX, e.clientY)) return;
+      midTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    window.addEventListener('pointerup', (e) => {
+      if (!midTap || e.pointerId !== midTap.id) return;
+      const tap = midTap;
+      midTap = null;
+      if (!phoneMode || isDialogOpen() || isPaused()) return;
+      const dist = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+      const dt = performance.now() - tap.t;
+      if (dist < 22 && dt < 500) {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePause();
+      }
+    }, true);
+    window.addEventListener('pointercancel', (e) => {
+      if (midTap && e.pointerId === midTap.id) midTap = null;
+    }, true);
+
     function syncVisibility() {
-      if (!phoneMode || isModalOpen()) {
+      const dialogOpen = isDialogOpen();
+      const paused = isPaused();
+      document.body.classList.toggle('lt-hide-menus', !!(phoneMode && !paused && !dialogOpen));
+      if (!phoneMode || dialogOpen || paused) {
         if (overlay.classList.contains('visible')) {
           overlay.classList.remove('visible');
           releaseAll();

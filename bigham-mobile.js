@@ -43,6 +43,55 @@
       body.phone-mode #radarBox {
         display: none !important;
       }
+
+      /* Hide all menus/HUD while playing in Phone Mode on non-Mech-Dominion games */
+      body.phone-mode.bm-hide-menus #topBar,
+      body.phone-mode.bm-hide-menus #leftHud,
+      body.phone-mode.bm-hide-menus #bossBarWrap,
+      body.phone-mode.bm-hide-menus #radarBox,
+      body.phone-mode.bm-hide-menus #hintBox,
+      body.phone-mode.bm-hide-menus #bottomBar,
+      body.phone-mode.bm-hide-menus #camHint,
+      body.phone-mode.bm-hide-menus #lockBanner,
+      body.phone-mode.bm-hide-menus .vitals-panel,
+      body.phone-mode.bm-hide-menus .top-actions,
+      body.phone-mode.bm-hide-menus .minimap-wrap,
+      body.phone-mode.bm-hide-menus .hotbar-wrap {
+        display: none !important;
+      }
+
+      /* Centered Pause / Resume pill when menus are brought back in Phone Mode */
+      #bmPausePill {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 44;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        padding: 11px 22px;
+        border-radius: 14px;
+        border: 2px solid #38f2ff;
+        background: rgba(10, 16, 28, 0.92);
+        color: #f8fafc;
+        font: 900 15px "Segoe UI", sans-serif;
+        letter-spacing: 0.6px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 20px rgba(56, 242, 255, 0.28);
+        cursor: pointer;
+        pointer-events: auto;
+        touch-action: manipulation;
+      }
+      #bmPausePill small {
+        font-size: 11px;
+        font-weight: 700;
+        color: #93c5fd;
+        letter-spacing: 0.25px;
+      }
+      body.phone-mode #bmPausePill.visible {
+        display: flex;
+      }
       @media (max-width: 900px) {
         body.phone-mode:not(.bm-desktop-layout) #leftHud,
         body.phone-mode:not(.bm-desktop-layout) .left-hud,
@@ -289,6 +338,81 @@
     document.body.appendChild(overlay);
 
     const getCanvas = () => document.getElementById(cfg.canvasId || 'gameCanvas') || document.querySelector('canvas');
+    const hideMenusMode = !cfg.desktopViewportWidth && !document.getElementById('hangarScreen');
+    const getPauseBtn = () => document.getElementById('pauseBtn') || document.getElementById('btnPause');
+    const isGamePaused = () => {
+      const pb = getPauseBtn();
+      return !!(pb && /resume/i.test(pb.textContent || ''));
+    };
+    const toggleGamePause = () => {
+      const pb = getPauseBtn();
+      if (pb) pb.click();
+      else sendKey('keydown', 'p');
+      setTimeout(syncOverlayVisibility, 0);
+    };
+
+    let pausePill = null;
+    if (hideMenusMode) {
+      pausePill = document.createElement('button');
+      pausePill.id = 'bmPausePill';
+      pausePill.type = 'button';
+      pausePill.innerHTML = '<span>▶ PAUSED</span><small>Tap here to Resume</small>';
+      pausePill.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isGamePaused()) toggleGamePause();
+      });
+      document.body.appendChild(pausePill);
+
+      const pb = getPauseBtn();
+      if (pb) pb.addEventListener('click', () => setTimeout(syncOverlayVisibility, 0));
+
+      const isInMiddleZone = (x, y) => {
+        const w = window.innerWidth || 1;
+        const h = window.innerHeight || 1;
+        return x >= w * 0.24 && x <= w * 0.76 && y >= h * 0.18 && y <= h * 0.82;
+      };
+
+      let midTap = null;
+      window.addEventListener('pointerdown', (e) => {
+        if (!phoneMode || !hideMenusMode || isMenuBlocking()) return;
+        const cv = getCanvas();
+        if (!cv || e.target !== cv) return;
+        if (!isInMiddleZone(e.clientX, e.clientY)) return;
+        midTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+
+      window.addEventListener('pointerup', (e) => {
+        if (!midTap || e.pointerId !== midTap.id) return;
+        const tap = midTap;
+        midTap = null;
+        if (!phoneMode || !hideMenusMode || isMenuBlocking()) return;
+        const dist = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+        const dt = performance.now() - tap.t;
+        if (dist < 22 && dt < 500) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleGamePause();
+        }
+      }, true);
+
+      window.addEventListener('pointercancel', (e) => {
+        if (midTap && e.pointerId === midTap.id) midTap = null;
+      }, true);
+
+      const blockMidCanvasMouse = (e) => {
+        if (!e.isTrusted || !phoneMode || !hideMenusMode || isMenuBlocking()) return;
+        const cv = getCanvas();
+        if (!cv || e.target !== cv) return;
+        if (!isInMiddleZone(e.clientX, e.clientY)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      window.addEventListener('mousedown', blockMidCanvasMouse, true);
+      window.addEventListener('click', blockMidCanvasMouse, true);
+    }
 
     // Sync Phone Mode Toggle Buttons
     function updateToggleButtons() {
@@ -530,7 +654,13 @@
     }
 
     function syncOverlayVisibility() {
-      if (!phoneMode || isMenuBlocking()) {
+      const blocking = isMenuBlocking();
+      const paused = hideMenusMode && isGamePaused();
+      document.body.classList.toggle('bm-hide-menus', !!(phoneMode && hideMenusMode && !paused && !blocking));
+      if (pausePill) {
+        pausePill.classList.toggle('visible', !!(phoneMode && hideMenusMode && paused && !blocking));
+      }
+      if (!phoneMode || blocking || paused) {
         if (overlay.classList.contains('visible')) {
           overlay.classList.remove('visible');
           releaseAllKeys();
