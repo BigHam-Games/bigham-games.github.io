@@ -236,6 +236,8 @@
       this.bindInput();
       this.resize();
       this.remoteMechs = new Map();
+      this.seenWinTokens = new Set();
+      this.lastWinSync = null;
       this.netSyncTimer = 0;
       this.netPruneTimer = 0;
       this.initLiveMultiplayer();
@@ -299,6 +301,58 @@
       return (this.mode === 'showdown' || this.mode === 'testrange') ? ('live_' + peerId) : 'blue';
     }
 
+    getLivePlayerSlotIndex() {
+      if (!this.net || !this.net.id) return 0;
+      const ids = [this.net.id];
+      if (this.net.peers) {
+        for (const [id, p] of this.net.peers.entries()) {
+          if (p && (p.sc === 'arena' || p.md === this.mode)) ids.push(id);
+        }
+      }
+      ids.sort();
+      const idx = ids.indexOf(this.net.id);
+      return idx >= 0 ? idx : 0;
+    }
+
+    getPlayerSpawnPosForSlot(slot) {
+      const spawns = this.map.blueSpawns;
+      if (this.mode === 'duo_showdown') {
+        const cx = this.map.width * 0.5, cy = this.map.height * 0.5;
+        const rx = this.map.width * 0.40;
+        const s = slot % 4;
+        if (s === 0) return { x: cx - rx, y: cy - 46 };
+        if (s === 1) return { x: cx - rx + 24, y: cy + 46 };
+        return { x: cx - rx + s * 26, y: cy + (s % 2 === 0 ? -46 : 46) };
+      }
+      if (this.mode === 'showdown') {
+        const cx = this.map.width * 0.5, cy = this.map.height * 0.5;
+        const rx = this.map.width * 0.40, ry = this.map.height * 0.39;
+        const ang = ((slot % 10) / 10) * Math.PI * 2;
+        return { x: cx + Math.cos(ang + Math.PI) * rx, y: cy + Math.sin(ang + Math.PI) * ry };
+      }
+      const sp = spawns[slot % spawns.length];
+      return { x: sp.x, y: sp.y };
+    }
+
+    separateLiveSpawnOverlap() {
+      if (!this.net || !this.player || !this.player.alive || !this.remoteMechs) return;
+      if (this.countdownTimer <= 0 && (this.matchElapsed || 0) > 1.0) return;
+      for (const rm of this.remoteMechs.values()) {
+        if (!rm.alive) continue;
+        if (Math.hypot(rm.x - this.player.x, rm.y - this.player.y) < 58 && this.net.id > rm.remoteId) {
+          const newSlot = Math.max(1, this.getLivePlayerSlotIndex());
+          this.player.spawnIdx = newSlot % this.map.blueSpawns.length;
+          const pos = this.getPlayerSpawnPosForSlot(newSlot);
+          this.player.x = pos.x;
+          this.player.y = pos.y;
+          resolveCircleWalls(this.player, MECH_DEFS[this.player.mechId].radius + 6, this.map);
+          if (this.cam) { this.cam.x = this.player.x; this.cam.y = this.player.y; }
+          this.netSyncTimer = 0;
+          break;
+        }
+      }
+    }
+
     hasLiveDuoPartner() {
       if (this.remoteMechs) {
         for (const rm of this.remoteMechs.values()) {
@@ -339,20 +393,31 @@
     }
 
     handleRemoteMatchEnd(ev) {
-      if (this.screen !== 'arena' || this.matchOver || this.countdownTimer > 0) return;
-      if ((this.matchElapsed || 0) < 1.5) return;
+      if (this.screen !== 'arena' || this.matchOver) return;
       if (!ev || ev.md !== this.mode) return;
       if (this.mode === 'showdown' || this.mode === 'testrange') return;
+      if (ev.wid && this.seenWinTokens) {
+        if (this.seenWinTokens.has(ev.wid)) return;
+        this.seenWinTokens.add(ev.wid);
+      }
 
       if (this.mode === 'duo_showdown') {
         if (ev.win === 'blue') {
+          this.countdownTimer = 0;
+          this.countdownGoTimer = 0;
           this.showdownPlace = ev.place || 1;
+          this.showBanner(`★ ${(ev.by || 'TEAMMATE').toUpperCase()} WON — DUO VICTORY!`, '#fde047', 2.5);
           this.finishMatch('blue', true);
         } else if (ev.win === 'red' && this.player && !this.player.alive) {
+          this.countdownTimer = 0;
+          this.countdownGoTimer = 0;
           this.showdownPlace = ev.place || 3;
           this.finishMatch('red', true);
         }
       } else if (ev.win === 'blue') {
+        this.countdownTimer = 0;
+        this.countdownGoTimer = 0;
+        this.showBanner(`★ ${(ev.by || 'TEAMMATE').toUpperCase()} WON — TEAM VICTORY!`, '#fde047', 2.5);
         this.finishMatch('blue', true);
       }
     }
@@ -455,6 +520,10 @@
       if (this.mode === 'duo_showdown' && rm.mode === 'duo_showdown') {
         this.syncDuoAiPartner();
       }
+      this.separateLiveSpawnOverlap();
+      if (p.wi && p.wi.wid && this.seenWinTokens && !this.seenWinTokens.has(p.wi.wid)) {
+        this.handleRemoteMatchEnd(p.wi);
+      }
     }
 
     handleRemotePeerFire(ev) {
@@ -550,6 +619,7 @@
             gm: p.gems || 0,
             pc: p.powerCubes || 0,
             lv: p.rank || 1,
+            wi: this.matchOver ? this.lastWinSync : null,
           });
         } else {
           this.netSyncTimer = 2.0;
@@ -889,6 +959,7 @@
         this.mouse.left = false;
         this.mouse.right = false;
         this.audio.stopBattleMusic();
+        this.lastWinSync = null;
         this.netSyncTimer = 0;
         this.updatePauseBtn();
         this.resizeHangarCanvas();
@@ -1059,6 +1130,13 @@
       this.matchTime = CFG.MATCH_TIME_SECONDS || 230;
       this.matchElapsed = 0;
       this.matchOver = false;
+      this.lastWinSync = null;
+      // Ignore any win tokens that were already finished on peers BEFORE this new match started
+      if (this.net && this.net.peers && this.seenWinTokens) {
+        for (const p of this.net.peers.values()) {
+          if (p.wi && p.wi.wid) this.seenWinTokens.add(p.wi.wid);
+        }
+      }
       this.countdownTimer = silent ? 0 : 3.0;
       this.countdownGoTimer = 0;
       this.lastCountdownNum = silent ? 0 : 4;
@@ -1118,6 +1196,9 @@
 
       // Spawn Mechs (10 Solo FFA in Showdown, or 5v5 Squads in Control / TDM / Gem Grab / Heist!)
       this.mechs = [];
+      const liveSlot = this.getLivePlayerSlotIndex();
+      const playerSpawnIdx = liveSlot % this.map.blueSpawns.length;
+      const aiBlueSpawns = [0, 1, 2, 3, 4].filter((idx) => idx !== playerSpawnIdx);
       const pSlot = this.deck[this.activeDeckSlot] || this.deck[0];
       this.player = this.createMechEntity({
         id: 'player',
@@ -1128,7 +1209,7 @@
         leftWeapon: pSlot.leftWeapon,
         rightWeapon: pSlot.rightWeapon,
         rank: this.mechRanks[pSlot.mechId] || 1,
-        spawnIdx: 0,
+        spawnIdx: playerSpawnIdx,
       });
       this.mechs.push(this.player);
 
@@ -1201,11 +1282,13 @@
         const rx = this.map.width * 0.40, ry = this.map.height * 0.39;
         if (this.mode === 'showdown') {
           // SOLO SHOWDOWN: 10 Mechs evenly around the arena ring!
-          this.player.x = cx - rx; this.player.y = cy;
+          const pPos = this.getPlayerSpawnPosForSlot(liveSlot);
+          this.player.x = pPos.x; this.player.y = pPos.y;
           resolveCircleWalls(this.player, MECH_DEFS[this.player.mechId].radius + 6, this.map);
           for (let i = 0; i < 9; i++) {
             const tpl = shuffled[i % shuffled.length];
-            const ang = ((i + 1) / 10) * Math.PI * 2;
+            const ringIdx = (liveSlot + i + 1) % 10;
+            const ang = (ringIdx / 10) * Math.PI * 2;
             const bot = this.createMechEntity({
               id: 'solo_' + i, callsign: RED_NAMES[i % RED_NAMES.length], team: 'solo_' + i, isPlayer: false,
               mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: i,
@@ -1216,8 +1299,9 @@
             this.mechs.push(bot);
           }
         } else {
-          // DUO SHOWDOWN: 5 Teams of 2 Mechs (YOU + Partner on 'blue', plus 4 Rival Duo Teams!)
-          this.player.x = cx - rx; this.player.y = cy - 42;
+          // DUO SHOWDOWN: 5 Teams of 2 Mechs (YOU + Partner side-by-side on 'blue', plus 4 Rival Duo Teams!)
+          const pPos = this.getPlayerSpawnPosForSlot(liveSlot);
+          this.player.x = pPos.x; this.player.y = pPos.y;
           resolveCircleWalls(this.player, MECH_DEFS[this.player.mechId].radius + 6, this.map);
           if (!this.hasLiveDuoPartner()) {
             const pTpl = shuffled[0];
@@ -1225,7 +1309,8 @@
               id: 'blue_partner', callsign: BLUE_NAMES[0], team: 'blue', isPlayer: false,
               mechId: pTpl.mechId, leftWeapon: pTpl.l, rightWeapon: pTpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: 1,
             });
-            partner.x = cx - rx + 24; partner.y = cy + 42;
+            const mPos = this.getPlayerSpawnPosForSlot(liveSlot === 0 ? 1 : 0);
+            partner.x = mPos.x; partner.y = mPos.y;
             resolveCircleWalls(partner, MECH_DEFS[partner.mechId].radius + 6, this.map);
             this.mechs.push(partner);
           }
@@ -1267,7 +1352,7 @@
           const tpl = shuffled[i % shuffled.length];
           this.mechs.push(this.createMechEntity({
             id: 'blue_' + i, callsign: BLUE_NAMES[i], team: 'blue', isPlayer: false,
-            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: i + 1,
+            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: aiBlueSpawns[i % aiBlueSpawns.length],
           }));
         }
         for (let i = 0; i < 2; i++) {
@@ -1292,7 +1377,7 @@
           const tpl = shuffled[i % shuffled.length];
           this.mechs.push(this.createMechEntity({
             id: 'blue_' + i, callsign: BLUE_NAMES[i], team: 'blue', isPlayer: false,
-            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: i + 1,
+            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: aiBlueSpawns[i % aiBlueSpawns.length],
           }));
         }
         this.survivalWave = 1;
@@ -1306,7 +1391,7 @@
           const tpl = shuffled[i % shuffled.length];
           this.mechs.push(this.createMechEntity({
             id: 'blue_' + i, callsign: BLUE_NAMES[i], team: 'blue', isPlayer: false,
-            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: i + 1,
+            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: aiBlueSpawns[i % aiBlueSpawns.length],
           }));
         }
         for (let i = 0; i < 5; i++) {
@@ -1358,7 +1443,7 @@
           const tpl = shuffled[i % shuffled.length];
           this.mechs.push(this.createMechEntity({
             id: 'blue_' + i, callsign: BLUE_NAMES[i], team: 'blue', isPlayer: false,
-            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: i + 1,
+            mechId: tpl.mechId, leftWeapon: tpl.l, rightWeapon: tpl.r, rank: botLv, botWeapLv: botLv, spawnIdx: aiBlueSpawns[i % aiBlueSpawns.length],
           }));
         }
         for (let i = 0; i < 5; i++) {
@@ -4030,14 +4115,21 @@
           ? (this.showdownPlace || Math.max(1, aliveTeamsCount))
           : null;
       if (!fromRemote && this.net && this.screen === 'arena' && !isSolo && this.mode !== 'testrange') {
-        if (winnerTeam === 'blue' || isDuo) {
-          this.net.sendMatchEnd({
+        const shouldBroadcastWin = winnerTeam === 'blue' || (isDuo && place <= 2);
+        if (shouldBroadcastWin || isDuo) {
+          const winPayload = {
+            wid: 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
             md: this.mode,
             mp: this.mapId,
-            win: winnerTeam,
+            win: shouldBroadcastWin ? 'blue' : winnerTeam,
             place: place,
             by: this.playerName || 'PILOT',
-          });
+          };
+          this.lastWinSync = winPayload;
+          if (this.seenWinTokens) this.seenWinTokens.add(winPayload.wid);
+          this.net.sendMatchEnd(winPayload);
+          setTimeout(() => { if (this.matchOver && this.lastWinSync === winPayload && this.net) this.net.sendMatchEnd(winPayload); }, 250);
+          setTimeout(() => { if (this.matchOver && this.lastWinSync === winPayload && this.net) this.net.sendMatchEnd(winPayload); }, 700);
         }
       }
       const isBoss = this.mode === 'boss_raid';
