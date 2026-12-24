@@ -489,6 +489,15 @@
     uiClick() {
       this.tone(540, 0.05, 'sine', 0.05, 680);
     }
+    countdown(step) {
+      if (step === 0) {
+        this.tone(660, 0.14, 'triangle', 0.10, 990);
+        setTimeout(() => this.tone(990, 0.28, 'sawtooth', 0.085, 1320), 65);
+      } else {
+        const freq = step === 3 ? 440 : step === 2 ? 523 : 659;
+        this.tone(freq, 0.14, 'triangle', 0.09, freq * 1.06);
+      }
+    }
     rankUp() {
       this.tone(523, 0.14, 'triangle', 0.095, 659);
       setTimeout(() => this.tone(659, 0.15, 'triangle', 0.095, 784), 95);

@@ -219,6 +219,9 @@
       this.mouse = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, wx: 0, wy: 0, left: false, right: false };
 
       this.elapsed = 0;
+      this.countdownTimer = 0;
+      this.countdownGoTimer = 0;
+      this.lastCountdownNum = 0;
       this.hudTimer = 0;
       this.fpsCount = 0;
       this.fpsAccum = 0;
@@ -725,6 +728,11 @@
 
       this.matchTime = CFG.MATCH_TIME_SECONDS || 230;
       this.matchOver = false;
+      this.countdownTimer = silent ? 0 : 3.0;
+      this.countdownGoTimer = 0;
+      this.lastCountdownNum = silent ? 0 : 4;
+      this.mouse.left = false;
+      this.mouse.right = false;
       this.syncBattleMusic();
       this.blueScore = 0;
       this.redScore = 0;
@@ -1308,7 +1316,7 @@
         if (this.screen === 'hangar') return;
         if (k === 'p') { this.togglePause(); return; }
         if (k === 't') { this.toggleLinkedFire(); return; }
-        if (this.paused || this.isModalOpen() || this.matchOver) return;
+        if (this.paused || this.isModalOpen() || this.matchOver || this.countdownTimer > 0) return;
 
         if (k === ' ' || k === 'q') {
           if (!e.repeat) this.triggerAbility(this.player);
@@ -1333,7 +1341,7 @@
       });
       this.canvas.addEventListener('mousedown', (e) => {
         this.audio.ensure();
-        if (this.screen !== 'arena' || this.paused || this.isModalOpen() || this.matchOver) return;
+        if (this.screen !== 'arena' || this.paused || this.isModalOpen() || this.matchOver || this.countdownTimer > 0) return;
         if (e.button === 0) this.mouse.left = true;
         if (e.button === 2) this.mouse.right = true;
       });
@@ -3941,6 +3949,35 @@
 
       if (this.screen !== 'arena' || this.matchOver) return;
 
+      // Pre-match 3-2-1 countdown: keep arena rendered & camera locked, freeze combat until GO!
+      if (this.countdownTimer > 0) {
+        const curNum = Math.ceil(this.countdownTimer);
+        if (curNum > 0 && curNum !== this.lastCountdownNum) {
+          this.lastCountdownNum = curNum;
+          this.audio.countdown(curNum);
+        }
+        this.countdownTimer = Math.max(0, this.countdownTimer - dt);
+        this.mouse.left = false;
+        this.mouse.right = false;
+        if (this.player) {
+          this.cam.x = lerp(this.cam.x, this.player.x, clamp(dt * 10, 0, 1));
+          this.cam.y = lerp(this.cam.y, this.player.y, clamp(dt * 10, 0, 1));
+          this.mouse.wx = this.cam.x + (this.mouse.x - this.viewW * 0.5) / this.cam.zoom;
+          this.mouse.wy = this.cam.y + (this.mouse.y - this.viewH * 0.5) / this.cam.zoom;
+          this.player.aimAngle = Math.atan2(this.mouse.wy - this.player.y, this.mouse.wx - this.player.x);
+        }
+        if (this.countdownTimer <= 0) {
+          this.lastCountdownNum = 0;
+          this.countdownGoTimer = 0.85;
+          this.camShake = 4.5;
+          this.audio.countdown(0);
+        }
+        return;
+      }
+      if (this.countdownGoTimer > 0) {
+        this.countdownGoTimer = Math.max(0, this.countdownGoTimer - dt);
+      }
+
       if (this.mode !== 'testrange' && this.mode !== 'survival') {
         this.matchTime = Math.max(0, this.matchTime - dt);
         if (this.matchTime <= 0) {
@@ -5886,6 +5923,88 @@
           ctx.fillStyle = col;
           ctx.font = '700 8.5px monospace';
           ctx.fillText(distM + 'm', ix, iy + 8);
+        }
+        ctx.restore();
+      }
+
+      // Pre-Match 3, 2, 1, FIGHT! Countdown Overlay
+      if (this.countdownTimer > 0 || this.countdownGoTimer > 0) {
+        ctx.save();
+        const cx = w * 0.5;
+        const cy = h * 0.46;
+        if (this.countdownTimer > 0) {
+          const num = Math.max(1, Math.ceil(this.countdownTimer));
+          const frac = this.countdownTimer - Math.floor(this.countdownTimer); // 1 -> 0 each second
+          const pop = 1 + Math.pow(frac, 2.2) * 0.48;
+          const col = num === 3 ? '#38f2ff' : num === 2 ? '#fde047' : '#fb923c';
+
+          // Subtle dark backdrop so battlefield stays visible underneath
+          ctx.fillStyle = 'rgba(6, 11, 20, 0.34)';
+          ctx.fillRect(0, 0, w, h);
+
+          // Expanding pulse ring on each count
+          const ringR = 54 + (1 - frac) * 58;
+          ctx.globalAlpha = clamp(frac * 0.9, 0, 0.9);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+
+          // Mode + Map subtitle badge
+          const gm = (typeof GAME_MODES !== 'undefined' && GAME_MODES.find((g) => g.id === this.mode));
+          const titleTxt = `${gm ? gm.name.toUpperCase() : this.mode.toUpperCase()}  •  ${(this.map?.name || '').toUpperCase()}`;
+          ctx.font = '900 15px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#050a14';
+          ctx.strokeText(titleTxt, cx, cy - 88);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(titleTxt, cx, cy - 88);
+
+          // Big bold animated countdown digit
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(pop, pop);
+          ctx.transform(1, 0, -0.14, 1, 0, 0);
+          ctx.font = '900 118px "Segoe UI", sans-serif';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = '#050a14';
+          ctx.strokeText(String(num), 0, 0);
+          ctx.fillStyle = col;
+          ctx.fillText(String(num), 0, 0);
+          ctx.restore();
+
+          ctx.font = '900 16px "Segoe UI", sans-serif';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#050a14';
+          ctx.strokeText('GET READY!', cx, cy + 78);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('GET READY!', cx, cy + 78);
+        } else {
+          // Brief "FIGHT!" flash right as combat unlocks
+          const a = clamp(this.countdownGoTimer / 0.85, 0, 1);
+          const pop = 1.0 + (1 - a) * 0.32;
+          ctx.globalAlpha = Math.min(1, a * 1.6);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(cx, cy, 70 + (1 - a) * 140, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(pop, pop);
+          ctx.transform(1, 0, -0.14, 1, 0, 0);
+          ctx.font = '900 92px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 11;
+          ctx.strokeStyle = '#050a14';
+          ctx.strokeText('FIGHT!', 0, 0);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('FIGHT!', 0, 0);
+          ctx.restore();
         }
         ctx.restore();
       }
