@@ -237,6 +237,8 @@
       this.resize();
       this.startMatch(this.mapId, this.mode, true);
       this.showHangarScreen(true);
+      this.updatePlayerNameUI();
+      if (!this.playerName) this.openNameModal(false);
 
       this.lastFrameTs = performance.now();
       this.scheduleNextFrame();
@@ -250,6 +252,7 @@
     }
 
     initProfile() {
+      this.playerName = '';
       this.platinum = CFG.STARTING_PLATINUM || 200;
       this.unlockedMechs = ['lancer', 'paragon', 'panther'];
       this.unlockedWeapons = ['autocannon', 'plasma', 'javelin'];
@@ -440,6 +443,7 @@
       this.syncRankUnlocks();
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({
+          playerName: this.playerName || '',
           platinum: this.platinum,
           unlockedMechs: this.unlockedMechs,
           unlockedWeapons: this.unlockedWeapons,
@@ -480,6 +484,7 @@
         if (!raw) return;
         const d = JSON.parse(raw);
         if (!d || typeof d.platinum !== 'number') return;
+        if (typeof d.playerName === 'string') this.playerName = this.sanitizePlayerName(d.playerName);
         this.platinum = d.platinum;
         if (Array.isArray(d.unlockedMechs)) this.unlockedMechs = d.unlockedMechs;
         if (Array.isArray(d.unlockedWeapons)) this.unlockedWeapons = d.unlockedWeapons;
@@ -791,7 +796,7 @@
       const pSlot = this.deck[this.activeDeckSlot] || this.deck[0];
       this.player = this.createMechEntity({
         id: 'player',
-        callsign: 'YOU',
+        callsign: this.playerName || 'YOU',
         team: 'blue',
         isPlayer: true,
         mechId: pSlot.mechId,
@@ -1206,6 +1211,45 @@
       bind('tabRankBtn', () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); });
       bind('tabArenasBtn', () => { this.hangarTab = 'arenas'; this.audio.uiClick(); this.renderHangarUI(); });
       bind('hangarRankBadge', () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); });
+      bind('hangarPlayerNameBtn', () => { this.audio.uiClick(); this.openNameModal(true); });
+      bind('cancelNameBtn', () => {
+        if (!this.playerName) return;
+        this.audio.uiClick();
+        this.hideModal('nameModal');
+      });
+      const submitName = () => {
+        const inp = document.getElementById('playerNameInput');
+        const err = document.getElementById('nameErrorMsg');
+        const cleaned = this.sanitizePlayerName(inp ? inp.value : '');
+        if (!cleaned) {
+          if (err) err.textContent = 'Enter a name (1–10 chars)';
+          if (inp) inp.focus();
+          return;
+        }
+        this.playerName = cleaned;
+        this.saveProfile();
+        this.updatePlayerNameUI();
+        this.hideModal('nameModal');
+        this.audio.uiClick();
+      };
+      bind('saveNameBtn', submitName);
+      const nameInp = document.getElementById('playerNameInput');
+      if (nameInp) {
+        nameInp.addEventListener('input', () => {
+          if (nameInp.value.length > 10) nameInp.value = nameInp.value.slice(0, 10);
+          const cnt = document.getElementById('nameCharCount');
+          if (cnt) {
+            cnt.textContent = `${nameInp.value.length} / 10`;
+            cnt.style.color = nameInp.value.length >= 10 ? '#fde047' : '#94a3b8';
+          }
+          const err = document.getElementById('nameErrorMsg');
+          if (err) err.textContent = '';
+        });
+        nameInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitName(); }
+          else if (e.key === 'Escape' && this.playerName) { e.preventDefault(); this.hideModal('nameModal'); }
+        });
+      }
       bind('closeCrateModalBtn', () => { this.audio.uiClick(); this.hideModal('crateOpenModal'); });
       bind('closePilotCustomBtn', () => { this.audio.uiClick(); this.hideModal('pilotCustomModal'); });
 
@@ -1301,6 +1345,7 @@
           this.hideModal('crateOpenModal');
           this.hideModal('pilotCustomModal');
           this.hideModal('resetModal');
+          if (this.playerName) this.hideModal('nameModal');
           if (this.screen === 'hangar' && this.matchStarted && !this.matchOver) {
             this.showHangarScreen(false);
           }
@@ -1376,10 +1421,53 @@
     }
 
     isModalOpen() {
-      return ['helpModal', 'matchOverModal', 'modeSelectModal', 'microUpgradesModal', 'crateOpenModal', 'pilotCustomModal', 'resetModal'].some((id) => {
+      return ['helpModal', 'matchOverModal', 'modeSelectModal', 'microUpgradesModal', 'crateOpenModal', 'pilotCustomModal', 'resetModal', 'nameModal'].some((id) => {
         const el = document.getElementById(id);
         return el && el.style.display === 'flex';
       });
+    }
+
+    sanitizePlayerName(raw) {
+      return String(raw || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 10);
+    }
+
+    escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    updatePlayerNameUI() {
+      const display = this.playerName || 'PILOT';
+      const el = document.getElementById('hangarPlayerName');
+      if (el) el.textContent = display;
+      if (this.player) this.player.callsign = this.playerName || 'YOU';
+      if (this.screen === 'hangar' && this.hangarTab === 'rank') this.renderHangarUI();
+    }
+
+    openNameModal(allowCancel = false) {
+      const modal = document.getElementById('nameModal');
+      const inp = document.getElementById('playerNameInput');
+      const cnt = document.getElementById('nameCharCount');
+      const err = document.getElementById('nameErrorMsg');
+      const title = document.getElementById('nameModalTitle');
+      const cancelBtn = document.getElementById('cancelNameBtn');
+      if (!modal || !inp) return;
+      if (title) title.textContent = (allowCancel && this.playerName) ? 'CHANGE PILOT CALLSIGN' : 'WELCOME, PILOT!';
+      if (cancelBtn) cancelBtn.style.display = (allowCancel && this.playerName) ? '' : 'none';
+      inp.value = (this.playerName || '').slice(0, 10);
+      if (cnt) {
+        cnt.textContent = `${inp.value.length} / 10`;
+        cnt.style.color = inp.value.length >= 10 ? '#fde047' : '#94a3b8';
+      }
+      if (err) err.textContent = '';
+      modal.style.display = 'flex';
+      const tryFocus = () => {
+        if (modal.style.display !== 'flex') return;
+        const intro = document.getElementById('bighamStudioIntro');
+        if (intro && intro.parentNode) { setTimeout(tryFocus, 250); return; }
+        inp.focus();
+        inp.select();
+      };
+      setTimeout(tryFocus, 80);
     }
 
     resetAllProgress() {
@@ -1401,7 +1489,9 @@
       this.startMatch(this.pickRandomMap(false), this.mode, true);
       this.showHangarScreen(true);
       this.updateRankBadges();
+      this.updatePlayerNameUI();
       this.renderHangarUI();
+      this.openNameModal(false);
       this.audio.uiClick();
     }
     hideModal(id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
@@ -1919,7 +2009,7 @@
                   <div style="min-width:0;">
                     <div style="font-size:13px;font-weight:900;color:${isCur ? rt.accent : isReached ? '#f8fafc' : '#94a3b8'};">${rt.name}</div>
                     <div style="font-size:10.5px;color:#94a3b8;font-weight:700;">${reqLabel} • <span style="color:#fde68a;">Max Lv ${tierCap}</span></div>
-                    ${isCur ? `<div style="font-size:10px;font-weight:900;color:${rt.col};margin-top:1px;">● YOU (${cur.progressText})</div>` : ''}
+                    ${isCur ? `<div style="font-size:10px;font-weight:900;color:${rt.col};margin-top:1px;">● ${this.escapeHtml(this.playerName || 'YOU')} (${cur.progressText})</div>` : ''}
                   </div>
                 </div>
               `;
@@ -2241,9 +2331,9 @@
       if (!el) return;
       el.innerHTML = this.killFeed.map((k) => `
         <div class="kf-row">
-          <span class="${k.killerTeam === 'blue' ? 't-blue' : 't-red'}">${k.killerName}</span>
-          <span class="kf-w">[${k.weaponShort}]</span>
-          <span class="${k.victimTeam === 'blue' ? 't-blue' : 't-red'}">${k.victimName}</span>
+          <span class="${k.killerTeam === 'blue' ? 't-blue' : 't-red'}">${this.escapeHtml(k.killerName)}</span>
+          <span class="kf-w">[${this.escapeHtml(k.weaponShort)}]</span>
+          <span class="${k.victimTeam === 'blue' ? 't-blue' : 't-red'}">${this.escapeHtml(k.victimName)}</span>
         </div>
       `).join('');
     }

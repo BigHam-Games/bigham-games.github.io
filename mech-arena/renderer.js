@@ -3465,7 +3465,7 @@
       ctx.fillStyle = isPlayer ? '#fef08a' : isBlue ? '#bae6fd' : '#fecaca';
       ctx.font = '800 10px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isPlayer ? `YOU (${def.name})` : m.callsign, 0, -7);
+      ctx.fillText(isPlayer ? `${m.callsign || 'YOU'} (${def.name})` : m.callsign, 0, -7);
 
       // Mode-specific Overhead Badges: Gem Grab Gems (◆) & Showdown Power Cubes (⚡)!
       if ((m.gems || 0) > 0) {

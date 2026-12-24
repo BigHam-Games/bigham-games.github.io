@@ -1532,6 +1532,7 @@
       <div class="hangar-brand">
         <a class="hub-link" href="../index.html">← Hub</a>
         <h1>Iron Clash: Mech Dominion</h1>
+        <button id="hangarPlayerNameBtn" class="arena-btn" title="Change Pilot Callsign (max 10 characters)" style="border-color:rgba(56,242,255,0.55);color:#7dd3fc;">👤 <span id="hangarPlayerName">PILOT</span></button>
         <button id="hangarRankBadge" class="rank-pill" title="Click to view full Ranked Ladder"></button>
         <span class="pt-badge"><span class="pt-dot"></span><span id="hangarPtVal">Platinum Coins: 200 PC</span></span>
         <span id="hangarStatsVal">3/44 Mechs • 3/44 Weapons</span>
@@ -1750,6 +1751,33 @@
       <div id="crateRevealBody" style="min-height:170px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px 6px;"></div>
       <div style="display:flex; justify-content:center; gap:10px; margin-top:8px;">
         <button id="closeCrateModalBtn" class="arena-btn cyan">Awesome!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Time Pilot Callsign / Name Entry Modal (Max 10 Characters) -->
+  <div id="nameModal" class="modal-overlay" style="z-index: 60;">
+    <div class="modal-card" style="width: min(440px, 92vw); text-align: center; border-color: rgba(56, 242, 255, 0.78);">
+      <h2 id="nameModalTitle" style="margin:0 0 6px; color:#38f2ff; letter-spacing:0.6px;">WELCOME, PILOT!</h2>
+      <p style="font-size:13px; color:#cbd5e1; line-height:1.5; margin:0 0 14px;">
+        Choose your battle callsign (maximum <b>10 characters</b>):
+      </p>
+      <input
+        id="playerNameInput"
+        type="text"
+        maxlength="10"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Enter name..."
+        style="width:100%; padding:11px 14px; border-radius:10px; border:2px solid #38f2ff; background:#09111c; color:#f8fafc; font-size:20px; font-weight:900; text-align:center; letter-spacing:1px; outline:none; user-select:text; -webkit-user-select:text;"
+      />
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:6px 2px 14px; font-size:11.5px; font-weight:800;">
+        <span id="nameErrorMsg" style="color:#fca5a5;"></span>
+        <span id="nameCharCount" style="color:#94a3b8;">0 / 10</span>
+      </div>
+      <div style="display:flex; justify-content:center; gap:10px;">
+        <button id="cancelNameBtn" class="arena-btn" style="display:none;">Cancel</button>
+        <button id="saveNameBtn" class="arena-btn deploy" style="padding:9px 22px; font-size:13.5px;">CONFIRM CALLSIGN ▸</button>
       </div>
     </div>
   </div>
