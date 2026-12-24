@@ -2874,7 +2874,7 @@
     const stride = Math.sin(m.walkPhase || 0);
     const speedMag = Math.hypot(m.vx || 0, m.vy || 0);
     const moveBlend = clamp(speedMag / 110, 0, 1);
-    const skinObj = (isBlue && m.skinId && m.skinId !== 'default' && global.MechArenaExtras && global.MechArenaExtras.MECH_SKINS[m.skinId])
+    const skinObj = ((isBlue || m.isRemotePlayer) && m.skinId && m.skinId !== 'default' && global.MechArenaExtras && global.MechArenaExtras.MECH_SKINS[m.skinId])
       ? global.MechArenaExtras.MECH_SKINS[m.skinId]
       : null;
     const trimCol = isBlue ? (skinObj && skinObj.trim ? skinObj.trim : def.trim) : '#f87171';
@@ -2899,9 +2899,17 @@
 
       ctx.strokeStyle = isPlayer
         ? 'rgba(56, 242, 255, 0.88)'
-        : isBlue ? 'rgba(56, 189, 248, 0.36)' : 'rgba(248, 113, 113, 0.42)';
-      ctx.lineWidth = isPlayer ? 2.4 : 1.6;
+        : m.isRemotePlayer
+          ? 'rgba(253, 224, 71, 0.90)'
+          : isBlue ? 'rgba(56, 189, 248, 0.36)' : 'rgba(248, 113, 113, 0.42)';
+      ctx.lineWidth = (isPlayer || m.isRemotePlayer) ? 2.4 : 1.6;
       ctx.beginPath(); ctx.arc(0, 0, def.radius + 7, 0, Math.PI * 2); ctx.stroke();
+      if (m.isRemotePlayer) {
+        const pulse = 0.55 + 0.45 * Math.sin(elapsed * 6);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.45 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, def.radius + 11 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
+      }
     }
 
     // 2) Soft Directional NW->SE Cast Shadow (Hover Mechs float higher with a softer, further-offset shadow!)
@@ -3455,17 +3463,17 @@
       ctx.fillStyle = 'rgba(5, 8, 14, 0.86)';
       ctx.fillRect(-bw * 0.5 - 1, -1, bw + 2, 7);
       const hpPct = clamp(m.hp / m.maxHp, 0, 1);
-      ctx.fillStyle = isPlayer ? '#4ade80' : isBlue ? '#38bdf8' : '#ef4444';
+      ctx.fillStyle = isPlayer ? '#4ade80' : m.isRemotePlayer ? (isBlue ? '#38f2ff' : '#fb923c') : isBlue ? '#38bdf8' : '#ef4444';
       ctx.fillRect(-bw * 0.5, 0, bw * hpPct, 5);
       if ((m.shieldHp || 0) > 0) {
         const shPct = clamp(m.shieldHp / 420, 0, 1);
         ctx.fillStyle = '#67e8f9';
         ctx.fillRect(-bw * 0.5, -4, bw * shPct, 2.8);
       }
-      ctx.fillStyle = isPlayer ? '#fef08a' : isBlue ? '#bae6fd' : '#fecaca';
-      ctx.font = '800 10px "Segoe UI", sans-serif';
+      ctx.fillStyle = (isPlayer || m.isRemotePlayer) ? '#fef08a' : isBlue ? '#bae6fd' : '#fecaca';
+      ctx.font = m.isRemotePlayer ? '900 10.5px "Segoe UI", sans-serif' : '800 10px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isPlayer ? `${m.callsign || 'YOU'} (${def.name})` : m.callsign, 0, -7);
+      ctx.fillText(isPlayer ? `${m.callsign || 'YOU'} (${def.name})` : m.isRemotePlayer ? `★ ${m.callsign} (${def.name})` : m.callsign, 0, -7);
 
       // Mode-specific Overhead Badges: Gem Grab Gems (◆) & Showdown Power Cubes (⚡)!
       if ((m.gems || 0) > 0) {

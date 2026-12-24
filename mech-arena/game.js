@@ -235,6 +235,10 @@
       this.bindUI();
       this.bindInput();
       this.resize();
+      this.remoteMechs = new Map();
+      this.netSyncTimer = 0;
+      this.netPruneTimer = 0;
+      this.initLiveMultiplayer();
       this.startMatch(this.mapId, this.mode, true);
       this.showHangarScreen(true);
       this.updatePlayerNameUI();
@@ -244,7 +248,251 @@
       this.scheduleNextFrame();
     }
 
+    initLiveMultiplayer() {
+      const MP = global.MechArenaMultiplayer;
+      if (!MP || !MP.LiveMultiplayer) return;
+      this.net = new MP.LiveMultiplayer({
+        onStatus: () => this.updateOnlineBadges(),
+        onPeerJoin: (p) => {
+          this.updateOnlineBadges();
+          if (this.screen === 'arena' && p.sc === 'arena') {
+            this.showBanner(`★ ${(p.n || 'PILOT').toUpperCase()} JOINED LIVE!`, '#fde047', 1.8);
+          }
+        },
+        onPeerState: (p) => this.handleRemotePeerState(p),
+        onPeerFire: (ev) => this.handleRemotePeerFire(ev),
+        onPeerHit: (ev) => this.handleRemotePeerHit(ev),
+        onPeerLeave: (id, old) => {
+          this.remoteMechs.delete(id);
+          this.updateOnlineBadges();
+          if (this.screen === 'arena' && old && old.sc === 'arena') {
+            this.showBanner(`${(old.n || 'PILOT').toUpperCase()} LEFT THE ARENA`, '#94a3b8', 1.4);
+          }
+        },
+      });
+      this.updateOnlineBadges();
+    }
+
+    updateOnlineBadges() {
+      const count = this.net ? this.net.getOnlineCount() : 1;
+      const arenaCount = this.net ? this.net.getActiveArenaPeers().length : 0;
+      const label = count > 1
+        ? `🟢 ${count} Live${arenaCount > 0 ? ` (${arenaCount} Fighting)` : ''}`
+        : '🟢 1 Live';
+      const hb = document.getElementById('hangarOnlineBadge');
+      if (hb) {
+        hb.textContent = label;
+        hb.style.borderColor = count > 1 ? '#fde047' : 'rgba(74,222,128,0.55)';
+        hb.style.color = count > 1 ? '#fde047' : '#86efac';
+      }
+      const ab = document.getElementById('arenaOnlineBadge');
+      if (ab) {
+        ab.textContent = `🟢 ${count} Live`;
+        ab.style.borderColor = count > 1 ? '#fde047' : 'rgba(74,222,128,0.55)';
+        ab.style.color = count > 1 ? '#fde047' : '#86efac';
+      }
+    }
+
+    getRemoteTeamForMode(peerId) {
+      return (this.mode === 'showdown' || this.mode === 'testrange') ? ('live_' + peerId) : 'blue';
+    }
+
+    handleRemotePeerState(p) {
+      this.updateOnlineBadges();
+      if (p.sc !== 'arena') {
+        this.remoteMechs.delete(p.id);
+        return;
+      }
+      const mechId = MECH_DEFS[p.m] ? p.m : 'lancer';
+      const lw = WEAPON_DEFS[p.lw] ? p.lw : 'autocannon';
+      const rw = WEAPON_DEFS[p.rw] ? p.rw : 'plasma';
+      const skinId = (MECH_SKINS && MECH_SKINS[p.sk]) ? p.sk : 'default';
+      const team = this.getRemoteTeamForMode(p.id);
+      const rx = clamp(Number(p.x) || 400, 50, (this.map ? this.map.width : 3000) - 50);
+      const ry = clamp(Number(p.y) || 950, 50, (this.map ? this.map.height : 1900) - 50);
+
+      let rm = this.remoteMechs.get(p.id);
+      if (!rm) {
+        rm = {
+          id: 'remote_' + p.id,
+          remoteId: p.id,
+          isRemotePlayer: true,
+          isPlayer: false,
+          callsign: this.sanitizePlayerName(p.n || 'PILOT') || 'PILOT',
+          team,
+          mechId,
+          skinId,
+          rank: p.lv || 1,
+          x: rx, y: ry,
+          targetX: rx, targetY: ry,
+          vx: Number(p.vx) || 0, vy: Number(p.vy) || 0,
+          legAngle: Number(p.la) || 0,
+          aimAngle: Number(p.aa) || 0,
+          targetLeg: Number(p.la) || 0,
+          targetAim: Number(p.aa) || 0,
+          walkPhase: 0,
+          hp: Number(p.hp) || MECH_DEFS[mechId].hp,
+          maxHp: Math.max(1, Number(p.mhp) || MECH_DEFS[mechId].hp),
+          shieldHp: Number(p.sh) || 0,
+          shieldTimer: (Number(p.sh) || 0) > 0 ? 1 : 0,
+          shieldFullDome: false,
+          alive: p.al !== false,
+          leftWeapon: lw, rightWeapon: rw,
+          leftLevel: 1, rightLevel: 1,
+          leftRecoil: 0, rightRecoil: 0,
+          jumpTimer: p.jp ? 0.35 : 0,
+          stealthTimer: 0, phaseTimer: 0, overdriveTimer: 0, predatorTimer: 0,
+          healAuraTimer: 0, overchargeTimer: 0, markedTimer: 0,
+          stunTimer: 0, slowTimer: 0, overheatTimer: 0, hitFlash: 0,
+          gems: Number(p.gm) || 0, powerCubes: Number(p.pc) || 0,
+          mode: p.md || 'control',
+          mapId: p.mp || '',
+        };
+        this.remoteMechs.set(p.id, rm);
+        if (this.screen === 'arena') {
+          this.showBanner(`★ ${rm.callsign.toUpperCase()} ENTERED THE BATTLE!`, '#fde047', 1.8);
+        }
+      } else {
+        rm.callsign = this.sanitizePlayerName(p.n || rm.callsign) || 'PILOT';
+        rm.team = team;
+        rm.mechId = mechId;
+        rm.skinId = skinId;
+        rm.leftWeapon = lw;
+        rm.rightWeapon = rw;
+        rm.targetX = rx;
+        rm.targetY = ry;
+        if (Math.hypot(rm.targetX - rm.x, rm.targetY - rm.y) > 420) {
+          rm.x = rm.targetX;
+          rm.y = rm.targetY;
+        }
+        rm.vx = Number(p.vx) || 0;
+        rm.vy = Number(p.vy) || 0;
+        rm.targetLeg = Number(p.la) || 0;
+        rm.targetAim = Number(p.aa) || 0;
+        rm.hp = Number(p.hp) || 0;
+        rm.maxHp = Math.max(1, Number(p.mhp) || rm.maxHp);
+        rm.shieldHp = Number(p.sh) || 0;
+        rm.shieldTimer = rm.shieldHp > 0 ? 1 : 0;
+        rm.alive = p.al !== false;
+        rm.jumpTimer = p.jp ? 0.35 : 0;
+        rm.gems = Number(p.gm) || 0;
+        rm.powerCubes = Number(p.pc) || 0;
+        rm.mode = p.md || rm.mode;
+        rm.mapId = p.mp || rm.mapId;
+      }
+    }
+
+    handleRemotePeerFire(ev) {
+      if (this.screen !== 'arena' || this.matchOver) return;
+      const rm = this.remoteMechs.get(ev.id);
+      if (!rm || !rm.alive) return;
+      const w = WEAPON_DEFS[ev.wid] || WEAPON_DEFS.autocannon;
+      const sx = Number(ev.x) || rm.x;
+      const sy = Number(ev.y) || rm.y;
+      const ang = Number(ev.a) || rm.aimAngle || 0;
+      const pSpeed = Number(ev.spd) || w.projSpeed || 900;
+      const dmg = Math.max(1, Number(ev.dmg) || w.damage || 20);
+      if (ev.side === 'left') rm.leftRecoil = 1.0; else rm.rightRecoil = 1.0;
+
+      const count = w.pellets || w.burst || 1;
+      for (let b = 0; b < count; b++) {
+        const sp = (b - (count - 1) * 0.5) * (w.burst ? 0.14 : (w.spread || 0.04) * 0.6);
+        const fa = ang + sp;
+        this.projectiles.push({
+          x: sx, y: sy, prevX: sx, prevY: sy,
+          vx: Math.cos(fa) * pSpeed, vy: Math.sin(fa) * pSpeed,
+          speed: pSpeed, damage: dmg, owner: rm, team: rm.team,
+          weaponShort: w.short, kind: w.kind, color: w.color, radius: w.radius,
+          life: (w.range || 720) / pSpeed,
+          splash: w.splash || 0, pierce: !!w.pierce, wallPierce: w.wallPierce || 0, overWalls: !!w.overWalls,
+          freeze: !!w.freeze, overheat: !!w.overheat, implosion: !!w.implosion,
+          chain: w.chain || 0, bouncesLeft: w.bounce || 0,
+          guided: !!w.homing, homingTarget: null, hitIds: new Set(), hitWalls: new Set(),
+          fromRemote: true,
+        });
+      }
+      if (this.gfxMode !== 'eco') {
+        this.muzzleFlashes.push({ x: sx, y: sy, angle: ang, color: w.color || '#fde047', size: 13, life: 0.085, maxLife: 0.085 });
+      }
+    }
+
+    handleRemotePeerHit(ev) {
+      if (this.screen !== 'arena' || this.matchOver || !this.player || !this.player.alive) return;
+      if (this.mode !== 'showdown' && this.mode !== 'testrange') return;
+      const dmg = clamp(Math.round(Number(ev.dmg) || 0), 1, 260);
+      const rm = this.remoteMechs.get(ev.id) || { id: 'remote_' + ev.id, callsign: this.sanitizePlayerName(ev.fromName || 'PILOT') || 'PILOT', team: 'live_' + ev.id, isPlayer: false, isRemotePlayer: true };
+      this.applyDamage(this.player, dmg, rm, ev.w || 'LIVE');
+    }
+
+    updateLiveMultiplayer(dt) {
+      if (!this.net) return;
+      this.netPruneTimer += dt;
+      if (this.netPruneTimer >= 1.0) {
+        this.netPruneTimer = 0;
+        this.net.pruneStale(5500);
+        this.updateOnlineBadges();
+      }
+      // Smoothly interpolate all live remote player mechs at full frame rate
+      for (const rm of this.remoteMechs.values()) {
+        rm.team = this.getRemoteTeamForMode(rm.remoteId);
+        rm.leftRecoil = Math.max(0, (rm.leftRecoil || 0) - dt * 7);
+        rm.rightRecoil = Math.max(0, (rm.rightRecoil || 0) - dt * 7);
+        rm.hitFlash = Math.max(0, (rm.hitFlash || 0) - dt);
+        const blend = clamp(dt * 14, 0, 1);
+        rm.x = lerp(rm.x, rm.targetX + rm.vx * dt * 0.5, blend);
+        rm.y = lerp(rm.y, rm.targetY + rm.vy * dt * 0.5, blend);
+        rm.legAngle += angleDiff(rm.legAngle, rm.targetLeg) * blend;
+        rm.aimAngle += angleDiff(rm.aimAngle, rm.targetAim) * blend;
+        const spd = Math.hypot(rm.vx, rm.vy);
+        if (spd > 15 && rm.alive) rm.walkPhase += dt * (spd / 32);
+      }
+
+      this.netSyncTimer -= dt;
+      if (this.netSyncTimer <= 0) {
+        if (this.screen === 'arena' && this.player) {
+          this.netSyncTimer = 0.075;
+          const p = this.player;
+          this.net.sendState({
+            sc: 'arena',
+            n: this.playerName || 'PILOT',
+            md: this.mode,
+            mp: this.mapId,
+            m: p.mechId,
+            sk: p.skinId || 'default',
+            lw: p.leftWeapon,
+            rw: p.rightWeapon,
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+            vx: Math.round(p.vx || 0),
+            vy: Math.round(p.vy || 0),
+            la: Number((p.legAngle || 0).toFixed(2)),
+            aa: Number((p.aimAngle || 0).toFixed(2)),
+            hp: Math.round(p.hp),
+            mhp: Math.round(p.maxHp),
+            sh: Math.round(p.shieldHp || 0),
+            al: !!p.alive,
+            jp: (p.jumpTimer || 0) > 0 ? 1 : 0,
+            gm: p.gems || 0,
+            pc: p.powerCubes || 0,
+            lv: p.rank || 1,
+          });
+        } else {
+          this.netSyncTimer = 2.0;
+          this.net.sendState({
+            sc: 'hangar',
+            n: this.playerName || 'PILOT',
+            md: this.mode,
+            mp: this.mapId,
+          });
+        }
+      }
+    }
+
     pickRandomMap(avoidCurrent = true) {
+      if (avoidCurrent && this.net) {
+        const liveMap = this.net.getPreferredLiveMap(this.mode);
+        if (liveMap && ARENA_MAPS[liveMap]) return liveMap;
+      }
       const pool = avoidCurrent && MAP_ORDER.length > 1
         ? MAP_ORDER.filter((id) => id !== this.mapId)
         : MAP_ORDER;
@@ -566,6 +814,7 @@
         this.mouse.left = false;
         this.mouse.right = false;
         this.audio.stopBattleMusic();
+        this.netSyncTimer = 0;
         this.updatePauseBtn();
         this.resizeHangarCanvas();
         this.renderHangarUI();
@@ -1211,6 +1460,20 @@
       bind('tabRankBtn', () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); });
       bind('tabArenasBtn', () => { this.hangarTab = 'arenas'; this.audio.uiClick(); this.renderHangarUI(); });
       bind('hangarRankBadge', () => { this.hangarTab = 'rank'; this.audio.uiClick(); this.renderHangarUI(); });
+      bind('hangarOnlineBadge', () => {
+        this.audio.uiClick();
+        const active = this.net ? this.net.getActiveArenaPeers() : [];
+        if (active.length > 0) {
+          const host = active[0];
+          const targetMode = VALID_MODES.includes(host.md) ? host.md : this.mode;
+          const targetMap = (host.mp && ARENA_MAPS[host.mp]) ? host.mp : this.pickRandomMap(true);
+          this.mode = targetMode;
+          this.showHangarScreen(false);
+          this.startMatch(targetMap, targetMode, false);
+        } else {
+          this.openModeSelector();
+        }
+      });
       bind('hangarPlayerNameBtn', () => { this.audio.uiClick(); this.openNameModal(true); });
       bind('cancelNameBtn', () => {
         if (!this.playerName) return;
@@ -3364,6 +3627,14 @@
         });
       }
 
+      // Broadcast player weapon fire to live players in the arena!
+      if (m.isPlayer && this.net && this.screen === 'arena') {
+        this.net.sendFire({
+          side, wid, x: Math.round(sx), y: Math.round(sy),
+          a: Number(ang.toFixed(3)), spd: Math.round(pSpeed), dmg,
+        });
+      }
+
       // Dynamic Directional Muzzle Flash at Barrel Tip!
       if (this.gfxMode !== 'eco') {
         const mfSize = (w.pierce || w.splash || (w.pellets || 1) >= 4) ? 18 : 11;
@@ -4743,6 +5014,14 @@
             } else rIn++;
           }
         }
+        if (this.remoteMechs) {
+          for (const rm of this.remoteMechs.values()) {
+            if (!rm.alive || rm.jumpTimer > 0) continue;
+            if (Math.hypot(rm.x - pl.x, rm.y - pl.y) <= pl.r) {
+              if (rm.team === 'blue') bIn++; else rIn++;
+            }
+          }
+        }
         if (bIn > 0 && rIn === 0) {
           pl.status = 'pushing';
           pl.dist = Math.min(pl.totalLen, pl.dist + (54 + (bIn - 1) * 18) * dt);
@@ -4871,6 +5150,14 @@
                 if (m.isPlayer && b.owner !== 'blue') b.playerHelpedTime = this.elapsed;
               } else {
                 rCount++;
+              }
+            }
+          }
+          if (this.remoteMechs) {
+            for (const rm of this.remoteMechs.values()) {
+              if (!rm.alive) continue;
+              if (Math.hypot(rm.x - b.x, rm.y - b.y) <= b.r) {
+                if (rm.team === 'blue') bCount++; else rCount++;
               }
             }
           }
@@ -5380,6 +5667,27 @@
 
             if (pr.splash > 0) this.explodeSplash(pr, m);
             if (!pr.pierce) { hitConsumed = true; break; }
+          }
+        }
+        // Check hits against live rival human players (e.g. Solo Mech Strike / Proving Ground)
+        if (!hitConsumed && !pr.fromRemote && this.remoteMechs && this.remoteMechs.size > 0) {
+          for (const rm of this.remoteMechs.values()) {
+            if (!rm.alive || rm.team === pr.team || pr.hitIds.has(rm.id)) continue;
+            const rr = (MECH_DEFS[rm.mechId] || MECH_DEFS.lancer).radius;
+            if (Math.hypot(pr.x - rm.x, pr.y - rm.y) < rr + pr.radius + 5) {
+              pr.hitIds.add(rm.id);
+              rm.hitFlash = 0.14;
+              this.spawnBurst(rm.x, rm.y, pr.color || '#fde047', 8);
+              if (pr.owner && pr.owner.isPlayer) {
+                this.addFloatText(rm.x, rm.y - 24, `-${pr.damage}`, '#fde047', 14);
+                this.audio.hitMarker('hit');
+                if (this.net) {
+                  this.net.sendHit({ to: rm.remoteId, dmg: pr.damage, w: pr.weaponShort, fromName: this.playerName || 'YOU' });
+                }
+              }
+              if (pr.splash > 0) this.explodeSplash(pr, rm);
+              if (!pr.pierce) { hitConsumed = true; break; }
+            }
           }
         }
         // Projectiles can hit the Raid Boss / Survival Mini-Boss (With 2.0× Rear Weak Spot Crits! Untargetable while Tremor-X is burrowed!)
@@ -6240,8 +6548,18 @@
       for (const m of this.mechs) {
         if (m.alive && m.jumpTimer <= 0 && inView(m.x, m.y, 95)) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
       }
+      if (this.remoteMechs) {
+        for (const rm of this.remoteMechs.values()) {
+          if (rm.alive && rm.jumpTimer <= 0 && inView(rm.x, rm.y, 95)) R.drawArenaMech(ctx, rm, this.elapsed, false);
+        }
+      }
       for (const m of this.mechs) {
         if (m.alive && m.jumpTimer > 0 && inView(m.x, m.y, 110)) R.drawArenaMech(ctx, m, this.elapsed, m.isPlayer);
+      }
+      if (this.remoteMechs) {
+        for (const rm of this.remoteMechs.values()) {
+          if (rm.alive && rm.jumpTimer > 0 && inView(rm.x, rm.y, 110)) R.drawArenaMech(ctx, rm, this.elapsed, false);
+        }
       }
       if (this.player && this.player.alive && this.damageArcs && this.damageArcs.length) {
         R.drawDamageArcs(ctx, this.player.x, this.player.y, MECH_DEFS[this.player.mechId].radius, this.damageArcs);
@@ -6350,6 +6668,37 @@
           ctx.fillStyle = col;
           ctx.font = '700 8.5px monospace';
           ctx.fillText(distM + 'm', ix, iy + 8);
+        }
+        ctx.restore();
+      }
+
+      // Off-Screen Gold Edge Pointers for Live Human Players so you can always spot where they are!
+      if (this.remoteMechs && this.remoteMechs.size > 0) {
+        const padX = 52, padTop = 92, padBot = 120;
+        ctx.save();
+        for (const rm of this.remoteMechs.values()) {
+          if (!rm.alive) continue;
+          const sx = (rm.x - this.cam.x) * zoom + w * 0.5;
+          const sy = (rm.y - this.cam.y) * zoom + h * 0.5;
+          if (sx >= padX && sx <= w - padX && sy >= padTop && sy <= h - padBot) continue;
+          const ix = clamp(sx, padX, w - padX);
+          const iy = clamp(sy, padTop, h - padBot);
+          const ang = Math.atan2(sy - iy, sx - ix);
+          ctx.fillStyle = 'rgba(10, 16, 26, 0.90)';
+          ctx.beginPath(); ctx.arc(ix, iy, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2; ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(ix + Math.cos(ang) * 22, iy + Math.sin(ang) * 22);
+          ctx.lineTo(ix + Math.cos(ang + 0.36) * 15, iy + Math.sin(ang + 0.36) * 15);
+          ctx.lineTo(ix + Math.cos(ang - 0.36) * 15, iy + Math.sin(ang - 0.36) * 15);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('★', ix, iy - 3);
+          ctx.font = '800 8px "Segoe UI", sans-serif';
+          ctx.fillText((rm.callsign || 'LIVE').slice(0, 6), ix, iy + 6);
         }
         ctx.restore();
       }
@@ -6732,6 +7081,23 @@
         ctx.restore();
       }
 
+      if (this.remoteMechs) {
+        for (const rm of this.remoteMechs.values()) {
+          if (!rm.alive) continue;
+          const rx = rm.x * sx, ry = rm.y * sy;
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.fillStyle = '#fde047';
+          ctx.strokeStyle = '#060a10';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, -5.5); ctx.lineTo(5.5, 0); ctx.lineTo(0, 5.5); ctx.lineTo(-5.5, 0);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       // Subtle Outer Tactical Radar Bezel Header with live Match Timer
       const tm = Math.floor(this.matchTime / 60);
       const ts = Math.floor(this.matchTime % 60);
@@ -6762,6 +7128,7 @@
         }
 
         try {
+          this.updateLiveMultiplayer(dt);
           if (!this.paused && !this.isModalOpen()) {
             this.update(dt);
           }

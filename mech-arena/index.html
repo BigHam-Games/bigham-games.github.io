@@ -1533,6 +1533,7 @@
         <a class="hub-link" href="../index.html">← Hub</a>
         <h1>Iron Clash: Mech Dominion</h1>
         <button id="hangarPlayerNameBtn" class="arena-btn" title="Change Pilot Callsign (max 10 characters)" style="border-color:rgba(56,242,255,0.55);color:#7dd3fc;">👤 <span id="hangarPlayerName">PILOT</span></button>
+        <button id="hangarOnlineBadge" class="arena-btn" title="Live players online right now — click to join an active arena!" style="border-color:rgba(74,222,128,0.55);color:#86efac;">🟢 1 Live</button>
         <button id="hangarRankBadge" class="rank-pill" title="Click to view full Ranked Ladder"></button>
         <span class="pt-badge"><span class="pt-dot"></span><span id="hangarPtVal">Platinum Coins: 200 PC</span></span>
         <span id="hangarStatsVal">3/44 Mechs • 3/44 Weapons</span>
@@ -1581,6 +1582,7 @@
       <div id="topControls" class="panel">
         <a class="hub-link" href="../index.html">← Hub</a>
         <button id="hangarBtn" class="arena-btn cyan">Deploy to Hangar (H)</button>
+        <span id="arenaOnlineBadge" style="font-size:10px; font-weight:800; color:#86efac; background:rgba(20,40,30,0.92); border:1px solid rgba(74,222,128,0.55); border-radius:7px; padding:2.5px 6px; white-space:nowrap; flex-shrink:0;" title="Live players online">🟢 1 Live</span>
         <span id="arenaRankBadge" class="rank-pill" style="padding:2px 7px 2px 4px; cursor:default;"></span>
         <span class="pt-badge" style="font-size:10.5px; padding:2px 7px;"><span class="pt-dot" style="width:9px;height:9px;"></span><span id="arenaPtVal">Platinum Coins: 350 PC</span></span>
         <select id="modeSelect" class="arena-select">
@@ -1846,6 +1848,7 @@
   <script src="./extras.js"></script>
   <script src="./maps.js"></script>
   <script src="./renderer.js"></script>
+  <script src="./multiplayer.js"></script>
   <script src="./game.js"></script>
   <script src="../bigham-intro.js"></script>
 
